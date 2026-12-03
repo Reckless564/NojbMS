@@ -1,0 +1,25 @@
+/*
+ * 任务 9893：????? ??
+ * 依据 WingsMS v92 客户端 Quest.wz 数据补写（NPC/等级/需求/奖励与客户端一致）。
+ */
+
+var status = -1;
+
+function start(mode, type, selection) {
+    if (mode == -1) {
+        qm.dispose();
+        return;
+    }
+    if (mode == 0) {
+        qm.dispose();
+        return;
+    }
+    status++;
+    if (status == 0) {
+        qm.sendAcceptDecline("드디어 내가 해냈어. 새로운 마법을 연마했다니까！난 정말 대단해. 그렇지 않아？");
+    } else {
+        qm.forceStartQuest();
+        qm.sendOk("拜托你了。完成后回来找我。");
+        qm.dispose();
+    }
+}

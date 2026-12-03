@@ -1,0 +1,26 @@
+/*
+ * 任务 10302：制作光轮2012
+ * 依据 WingsMS v92 客户端 Quest.wz 数据补写（NPC/等级/需求/奖励与客户端一致）。
+ */
+
+var status = -1;
+
+function end(mode, type, selection) {
+    if (mode == -1) {
+        qm.dispose();
+        return;
+    }
+    if (mode == 0) {
+        qm.dispose();
+        return;
+    }
+    status++;
+    if (status == 0) {
+        qm.sendNext("哦...我要的稻草拿来了吗？快交给我吧。");
+    } else {
+        if (qm.haveItem(4032350, 20)) { qm.gainItem(4032350, -20); }
+        qm.forceCompleteQuest();
+        qm.sendOk("#e制作光轮2012#n\r\n\r\n辛苦了。");
+        qm.dispose();
+    }
+}

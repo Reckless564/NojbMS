@@ -1,0 +1,25 @@
+/*
+ * 任务 19002：The 2nd Honorable Mesoranger
+ * 依据 WingsMS v92 客户端 Quest.wz 数据补写（NPC/等级/需求/奖励与客户端一致）。
+ */
+var status = -1;
+
+function start(mode, type, selection) {
+    if (mode == -1) {
+        qm.dispose();
+        return;
+    }
+    if (mode == 0) {
+        qm.dispose();
+        return;
+    }
+    status++;
+    if (status == 0) {
+        qm.sendAcceptDecline("#eThe 2nd Honorable Mesoranger#n\r\n\r\n· 与我谈谈，完成这段旅程\r\n\r\n愿意接受吗？");
+    } else {
+        qm.forceStartQuest();
+        qm.forceCompleteQuest();
+        qm.sendOk("任务已经完成。");
+        qm.dispose();
+    }
+}

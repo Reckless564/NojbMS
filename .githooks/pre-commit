@@ -1,0 +1,39 @@
+#!/bin/sh
+# 双语层漂移校验钩子
+# 启用：git config core.hooksPath .githooks
+#
+# 规则：脚本基础层（scripts/）改动后，必须在同一次提交里同步中文覆盖层
+#      （scripts-zh-CN/），否则阻止提交。WZ 只有 wz/ 一层（内容以客户端为准），
+#      不做成对校验。
+# 明细见 tools/check_i18n_drift.py。
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+
+# 只在与双语脚本相关的文件被暂存时才校验，避免影响无关提交
+CHANGED="$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR)"
+echo "$CHANGED" | grep -Eq '^gms-server/scripts(-zh-CN)?/' || exit 0
+
+PY=""
+for c in "$PYTHON" python3 python py /c/Windows/py.exe; do
+    [ -n "$c" ] || continue
+    if command -v "$c" >/dev/null 2>&1 || [ -x "$c" ]; then PY="$c"; break; fi
+done
+if [ -z "$PY" ]; then
+    echo "[i18n] 未找到 python，跳过双语层校验"
+    exit 0
+fi
+
+"$PY" "$ROOT/tools/check_i18n_drift.py" --staged
+status=$?
+if [ "$status" -eq 0 ]; then
+    "$PY" "$ROOT/tools/check_i18n_drift.py"
+    status=$?
+fi
+if [ "$status" -ne 0 ]; then
+    echo ""
+    echo "[i18n] 双语资源校验未通过："
+    echo "       1) 成对文件要一起暂存（scripts/ <-> scripts-zh-CN/）；"
+    echo "       2) 基础层改动要同步中文层；"
+    echo "       3) 确认整批变更无误后，运行: $PY tools/check_i18n_drift.py --init 刷新基线。"
+fi
+exit "$status"

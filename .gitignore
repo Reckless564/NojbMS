@@ -1,0 +1,53 @@
+/logs/**
+.idea/*
+!.idea/codeStyles/
+*.iml
+/target
+.github/*
+!.github/ISSUE_TEMPLATE/
+!.github/workflows/
+.vscode
+
+# build files
+/build/
+/dist/
+/nbproject/
+/.settings
+/out
+*.onetoc2
+
+# Eclipse m2e generated files
+# Eclipse Core
+.project
+# JDT-specific (Eclipse Java Development Tools)
+.classpath
+
+# Database
+database/docker-db-data
+database/docker-pg-db-data
+
+# macOS files
+.DS_Store
+
+# Java project specific
+main/resources/static/
+src/main/resources/static/
+.claude/settings.local.json
+CLAUDE.local.md
+
+# 构建产物与本地运行目录
+**/target/
+**/logs/
+.vs/
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 本地调试样本与备份
+*.bak
+*.hybrid_bak
+wings_*.bin
+
+# 本地环境变量文件
+local.env

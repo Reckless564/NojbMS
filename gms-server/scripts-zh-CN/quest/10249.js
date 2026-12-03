@@ -1,0 +1,27 @@
+/*
+ * 任务 10249：??? ????2
+ * 依据 WingsMS v92 客户端 Quest.wz 数据补写（NPC/等级/需求/奖励与客户端一致）。
+ */
+
+var status = -1;
+
+function end(mode, type, selection) {
+    if (mode == -1) {
+        qm.dispose();
+        return;
+    }
+    if (mode == 0) {
+        qm.dispose();
+        return;
+    }
+    status++;
+    if (status == 0) {
+        qm.sendNext("义母叫她处理很多家事无法去看春花...为了我带来春花了吗？");
+    } else {
+        if (qm.haveItem(2022527, 3)) { qm.gainItem(2022527, -3); }
+        if (qm.canHold(1012140, 1)) { qm.gainItem(1012140, 1); }
+        qm.forceCompleteQuest();
+        qm.sendOk("#e??? ????2#n\r\n\r\n辛苦了。\r\n\r\n#v1012140##t1012140# x1");
+        qm.dispose();
+    }
+}

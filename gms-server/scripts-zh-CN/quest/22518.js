@@ -1,0 +1,25 @@
+/*
+ * 任务 22518：炎海的未尽的妄想
+ * 依据 WingsMS v92 客户端 Quest.wz 数据补写（NPC/等级/需求/奖励与客户端一致）。
+ */
+
+var status = -1;
+
+function start(mode, type, selection) {
+    if (mode == -1) {
+        qm.dispose();
+        return;
+    }
+    if (mode == 0) {
+        qm.dispose();
+        return;
+    }
+    status++;
+    if (status == 0) {
+        qm.sendAcceptDecline("#e炎海的未尽的妄想#n\r\n\r\n· 消灭 #o9300386# x100\r\n\r\n愿意接受吗？");
+    } else {
+        qm.forceStartQuest();
+        qm.sendOk("拜托你了。完成后回来找我。");
+        qm.dispose();
+    }
+}

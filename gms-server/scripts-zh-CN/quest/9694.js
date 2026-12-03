@@ -1,0 +1,25 @@
+/*
+ * 任务 9694：???? 2? 17?
+ * 依据 WingsMS v92 客户端 Quest.wz 数据补写（NPC/等级/需求/奖励与客户端一致）。
+ */
+
+var status = -1;
+
+function end(mode, type, selection) {
+    if (mode == -1) {
+        qm.dispose();
+        return;
+    }
+    if (mode == 0) {
+        qm.dispose();
+        return;
+    }
+    status++;
+    if (status == 0) {
+        qm.sendNext("자. 그럼 문제를 풀어볼까?");
+    } else {
+        qm.forceCompleteQuest();
+        qm.sendOk("#e???? 2? 17?#n\r\n\r\n辛苦了。");
+        qm.dispose();
+    }
+}

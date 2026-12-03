@@ -1,0 +1,40 @@
+/*
+ * 任务 1126：Helping Chumji
+ * 依据 WingsMS v92 客户端 Quest.wz 数据补写（NPC/等级/需求/奖励与客户端一致）。
+ */
+
+var status = -1;
+
+function start(mode, type, selection) {
+    if (mode == -1) {
+        qm.dispose();
+        return;
+    }
+    if (mode == 0) {
+        qm.dispose();
+        return;
+    }
+    status++;
+    if (status == 0) {
+        qm.sendAcceptDecline("#eHelping Chumji#n\r\n\r\n· 收集 #t4039006# x200\r\n\r\n愿意接受吗？");
+    } else {
+        qm.forceStartQuest();
+        qm.gainItem(4039006, 200); // quest-item-fix
+        qm.sendOk("拜托你了。完成后回来找我。");
+        qm.dispose();
+    }
+}
+function end(mode, type, selection) {
+    if (mode == -1) {
+        qm.dispose();
+        return;
+    }
+    if (mode == 0) {
+        qm.dispose();
+        return;
+    }
+    status++;
+        qm.forceCompleteQuest();
+        qm.sendOk("#eHelping Chumji#n\r\n\r\n辛苦了。");
+        qm.dispose();
+}

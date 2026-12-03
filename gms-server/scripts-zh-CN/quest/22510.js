@@ -1,0 +1,30 @@
+/*
+ * 任务 22510： 送信 
+ * 依据 WingsMS v92 客户端 Quest.wz 数据补写（NPC/等级/需求/奖励与客户端一致）。
+ */
+var status = -1;
+
+function start(mode, type, selection) {
+    if (mode == -1) {
+        qm.dispose();
+        return;
+    }
+    if (mode == 0) {
+        qm.dispose();
+        return;
+    }
+    status++;
+    if (status == 0) {
+        qm.sendAcceptDecline("#e 送信 #n\r\n\r\n请把这封信送到 #p1012003# 手中。\r\n\r\n愿意帮我跑一趟吗？");
+    } else {
+        if (!qm.canHold(4032455, 1)) {
+            qm.sendOk("请先腾出背包空间，我需要把信交给你。");
+            qm.dispose();
+            return;
+        }
+        qm.gainItem(4032455, 1);
+        qm.forceStartQuest();
+        qm.sendOk("拜托你了。完成后回来找我。");
+        qm.dispose();
+    }
+}

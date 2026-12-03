@@ -1,0 +1,41 @@
+/*
+ * 任务 10418：Winter Bingo
+ * 依据 WingsMS v92 客户端 Quest.wz 数据补写（NPC/等级/需求/奖励与客户端一致）。
+ */
+
+var status = -1;
+
+function end(mode, type, selection) {
+    if (mode == -1) {
+        qm.dispose();
+        return;
+    }
+    if (mode == 0) {
+        qm.dispose();
+        return;
+    }
+    status++;
+        qm.forceCompleteQuest();
+        qm.sendOk("#eWinter Bingo#n\r\n\r\n辛苦了。");
+        qm.dispose();
+}
+
+function start(mode, type, selection) {
+    if (mode == -1) {
+        qm.dispose();
+        return;
+    }
+    if (mode == 0) {
+        qm.dispose();
+        return;
+    }
+    status++;
+    if (status == 0) {
+        qm.sendAcceptDecline("接取任务后将补发以下任务道具：\r\n· 道具 4032420 x20\r\n\r\n是否接受？");
+    } else {
+        qm.forceStartQuest();
+        qm.gainItem(4032420, 20); // quest-item-fix
+        qm.sendOk("任务已开始，所需任务道具已放入背包。");
+        qm.dispose();
+    }
+}
