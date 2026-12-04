@@ -1446,7 +1446,7 @@ public class Character extends AbstractCharacterObject {
             if (pto == null) {
                 pto = to.getPortal(0);
             }
-            // WingsMS v92：服务端 Map.wz 已与客户端一致，换图包只需携带目标传送门索引（33B 官方格式）。
+            // 某国内极具影响力的天花板私服 v92：服务端 Map.wz 已与客户端一致，换图包只需携带目标传送门索引（33B 官方格式）。
             // 带显式坐标的 41B 包会被客户端按 short 解析坐标，导致角色在目标图最右侧从天而降。
             changeMapInternal(to, pto.getPosition(), pto.getId(), false);
             canWarpMap = false;
@@ -1804,7 +1804,7 @@ public class Character extends AbstractCharacterObject {
                 ? PacketCreator.getWarpToMap(to, spawnPortal, pos, this)
                 : PacketCreator.getWarpToMap(to, spawnPortal, this);
         warpClient.sendPacket(warpPacket);
-        // WingsMS：官方每次 SET_FIELD 后都紧跟 0x112/0x206/0x206/0x207 适配器字段握手四连包，
+        // 某国内极具影响力的天花板私服：官方每次 SET_FIELD 后都紧跟 0x112/0x206/0x206/0x207 适配器字段握手四连包，
         // 缺失时客户端在换图后发 0x26 诊断并闪退 error 38（官方三份抓包一致）
         PacketCreator.sendWingsFieldHandshake(this);
         map.removePlayer(this);
@@ -1813,7 +1813,7 @@ public class Character extends AbstractCharacterObject {
             setPosition(pos);
             map.addPlayer(this);
             warpClient.finishFieldMovementTransition(movementGeneration);
-            // WingsMS 客户端不发送官方 PLAYER_MAP_TRANSFER(0xCF)，这里主动清掉换图标志，
+            // 某国内极具影响力的天花板私服 客户端不发送官方 PLAYER_MAP_TRANSFER(0xCF)，这里主动清掉换图标志，
             // 否则 ChangeMapHandler 会一直判定“正在换图”而拒绝后续传送门请求
             setMapTransitionComplete();
             visitMap(map);
@@ -1872,6 +1872,36 @@ public class Character extends AbstractCharacterObject {
      */
     public void setMapTransitionComplete() {
         this.mapTransitioning.set(false);
+    }
+
+    /**
+     * 通用解卡：重置所有可能导致角色“卡死”的服务端状态，不改变角色所在位置。
+     *
+     * 覆盖场景：
+     * - 切图流程中断后 mapTransitioning 一直为 true（无法再用传送门/换图）；
+     * - canWarpCounter 未归零导致 canWarpMap 一直为 false（所有传送被拒）；
+     * - 切图时移动入口未恢复（fieldMovementReady=false，客户端移动包被丢弃）；
+     * - 残留的 NPC 对话/商店/交易/小游戏等交互（会阻止换线、换图）；
+     * - 聊天节流时间戳异常（普通聊天被静默丢弃）；
+     * - 客户端停留在攻击/技能动作，收不到“可行动”指令。
+     */
+    public void resetStuckState() {
+        this.mapTransitioning.set(false);
+        this.canWarpCounter = 0;
+        this.canWarpMap = true;
+        this.newWarpMap = -1;
+        if (this.client != null) {
+            this.client.resetFieldMovementState();
+        }
+        this.closePlayerInteractions();
+        this.closePartySearchInteractions();
+        this.unregisterChairBuff();
+        // 聊天节流时间戳若因服务器时钟回拨停留在未来，会导致普通聊天被静默丢弃
+        this.getAutoBanManager().spam(7, 0);
+        this.setStance(0);
+        // 某国内极具影响力的天花板私服 客户端换图后依赖 SET_FIELD 的四连握手包，补发一次以解除半加载状态
+        PacketCreator.sendWingsFieldHandshake(this);
+        this.enableActions();
     }
 
     public void changePage(int page) {
@@ -5927,7 +5957,7 @@ public class Character extends AbstractCharacterObject {
         if (GameConstants.getJobBranch(job) == 0) {
             return;
         }
-        // WingsMS GMS v92 官方 1→2 抓包：Evan(2001) 转职前 AVAILABLESP 为 0，
+        // 某国内极具影响力的天花板私服 GMS v92 官方 1→2 抓包：Evan(2001) 转职前 AVAILABLESP 为 0，
         // 龙神的技能点由专属任务/转职发放，普通升级不额外给 SP。
         if (job == Job.EVAN) {
             return;
@@ -6032,7 +6062,7 @@ public class Character extends AbstractCharacterObject {
             addhp += Randomizer.rand(10, 14);
             addmp += Randomizer.rand(22, 24);
         } else if (job.isA(Job.EVAN)) {
-            // WingsMS GMS v92 官方抓包（Evan 1→2）：HP +15 / MP +10，与新手成长区间一致。
+            // 某国内极具影响力的天花板私服 GMS v92 官方抓包（Evan 1→2）：HP +15 / MP +10，与新手成长区间一致。
             // 之前没有任何分支匹配 EVAN，导致升级时 maxHP/maxMP 增加量为 0。
             addhp += Randomizer.rand(12, 16);
             addmp += Randomizer.rand(10, 12);
@@ -10058,7 +10088,8 @@ public class Character extends AbstractCharacterObject {
             yellowMessage(I18nUtil.getMessage("Character.USE_REBIRTH_SYSTEM")); //重生系统未启用
             throw new NotEnabledException();
         }
-        if (getLevel() != getMaxClassLevel()) {
+        // 测试服放宽：达到 120 级（四转）即可重生，原逻辑要求达到职业满级（冒险家 210）
+        if (getLevel() < 120) {
             return;
         }
         addReborns();
@@ -10069,7 +10100,7 @@ public class Character extends AbstractCharacterObject {
 
     //EVENTS
     @Getter
-    private byte team = 0;
+    private byte team = -1;
     @Setter
     @Getter
     private Fitness fitness;

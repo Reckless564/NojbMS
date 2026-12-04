@@ -50,7 +50,10 @@ public final class MagicDamageHandler extends AbstractDealDamageHandler {
 		}
 		chr.getAutobanManager().spam(8);*/
 
-        AttackInfo attack = parseDamage(p, chr, false, true);
+        AttackInfo attack = parseWingsMagicAttack(p, chr);
+        if (attack == null) {
+            attack = parseDamage(p, chr, false, true);
+        }
 
         if (chr.getBuffEffect(BuffStat.MORPH) != null) {
             if (chr.getBuffEffect(BuffStat.MORPH).isMorphWithoutAttack()) {
@@ -70,17 +73,19 @@ public final class MagicDamageHandler extends AbstractDealDamageHandler {
 
         chr.getMap().broadcastMessage(chr, packet, false, true);
         StatEffect effect = attack.getAttackEffect(chr, null);
-        Skill skill = SkillFactory.getSkill(attack.skill);
-        StatEffect effect_ = skill.getEffect(chr.getSkillLevel(skill));
-        if (effect_.getCooldown() > 0) {
-            if (chr.skillIsCooling(attack.skill)) {
-                return;
-            } else {
-                c.sendPacket(PacketCreator.skillCooldown(attack.skill, effect_.getCooldown()));
-                chr.addCooldown(attack.skill, currentServerTime(), SECONDS.toMillis(effect_.getCooldown()));
+        if (attack.skill != 0 && effect != null) {
+            Skill skill = SkillFactory.getSkill(attack.skill);
+            StatEffect effect_ = skill != null ? skill.getEffect(chr.getSkillLevel(skill)) : null;
+            if (effect_ != null && effect_.getCooldown() > 0) {
+                if (chr.skillIsCooling(attack.skill)) {
+                    return;
+                } else {
+                    c.sendPacket(PacketCreator.skillCooldown(attack.skill, effect_.getCooldown()));
+                    chr.addCooldown(attack.skill, currentServerTime(), SECONDS.toMillis(effect_.getCooldown()));
+                }
             }
         }
-        applyAttack(attack, chr, effect.getAttackCount());
+        applyAttack(attack, chr, effect != null ? effect.getAttackCount() : 1);
         Skill eaterSkill = SkillFactory.getSkill((chr.getJob().getId() - (chr.getJob().getId() % 10)) * 10000);// MP Eater, works with right job
         int eaterLevel = chr.getSkillLevel(eaterSkill);
         if (eaterLevel > 0) {

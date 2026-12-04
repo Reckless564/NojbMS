@@ -142,7 +142,7 @@ public final class CashOperationHandler extends AbstractPacketHandler {
                         denyCashPurchase(c, chr, "该商品已下架或不存在。");
                         return;
                     }
-                    // WingsMS 支付方式与 QUERY_CASH_RESULT 的三个余额一一对应：
+                    // 某国内极具影响力的天花板私服 支付方式与 QUERY_CASH_RESULT 的三个余额一一对应：
                     // 1 = 投票点券（maplePoint）、2 = 金币（meso）、4 = 赞助点券（nxCredit）。
                     if (useNX != 1 && useNX != 2 && useNX != 4) {
                         denyCashPurchase(c, chr, "无效的支付方式，请重新选择。");

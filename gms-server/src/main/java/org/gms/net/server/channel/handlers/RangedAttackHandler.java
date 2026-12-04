@@ -67,7 +67,10 @@ public final class RangedAttackHandler extends AbstractDealDamageHandler {
         }
         chr.getAutobanManager().spam(8);*/
 
-        AttackInfo attack = parseDamage(p, chr, true, false);
+        AttackInfo attack = parseWingsRangedAttack(p, chr);
+        if (attack == null) {
+            attack = parseDamage(p, chr, true, false);
+        }
 
         if (chr.getBuffEffect(BuffStat.MORPH) != null) {
             if (chr.getBuffEffect(BuffStat.MORPH).isMorphWithoutAttack()) {
@@ -117,8 +120,10 @@ public final class RangedAttackHandler extends AbstractDealDamageHandler {
             StatEffect effect = null;
             if (attack.skill != 0) {
                 effect = attack.getAttackEffect(chr, null);
-                bulletCount = effect.getBulletCount();
-                if (effect.getCooldown() > 0) {
+                if (effect != null) {
+                    bulletCount = effect.getBulletCount();
+                }
+                if (effect != null && effect.getCooldown() > 0) {
                     c.sendPacket(PacketCreator.skillCooldown(attack.skill, effect.getCooldown()));
                 }
 
@@ -232,8 +237,8 @@ public final class RangedAttackHandler extends AbstractDealDamageHandler {
 
                 if (attack.skill != 0) {
                     Skill skill = SkillFactory.getSkill(attack.skill);
-                    StatEffect effect_ = skill.getEffect(chr.getSkillLevel(skill));
-                    if (effect_.getCooldown() > 0) {
+                    StatEffect effect_ = skill != null ? skill.getEffect(chr.getSkillLevel(skill)) : null;
+                    if (effect_ != null && effect_.getCooldown() > 0) {
                         if (chr.skillIsCooling(attack.skill)) {
                             return;
                         } else {

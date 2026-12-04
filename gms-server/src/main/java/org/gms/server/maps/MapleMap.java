@@ -1489,7 +1489,7 @@ public class MapleMap {
                     }
 
                     Character dropOwner = monster.killBy(chr);
-                    // WingsMS v92：掉落包已按 v92 客户端结构修正（末尾补 1 字节），恢复掉落广播
+                    // 某国内极具影响力的天花板私服 v92：掉落包已按 v92 客户端结构修正（末尾补 1 字节），恢复掉落广播
                     if (withDrops && !monster.dropsDisabled()) {
                         if (dropOwner == null) {
                             dropOwner = chr;
@@ -2559,7 +2559,7 @@ public class MapleMap {
         } else {
             broadcastSpawnPlayerMapObjectMessage(chr, chr, true);
         }
-        // WingsMS：广播只会发给其他玩家，本人收不到自己的 0xB1；而换图 SET_FIELD(bCharacterData=0)
+        // 某国内极具影响力的天花板私服：广播只会发给其他玩家，本人收不到自己的 0xB1；而换图 SET_FIELD(bCharacterData=0)
         // 不含角色数据块，客户端必须靠这个自建包重建角色（官方登录/换图序列均含本人 0xB1）
         chr.sendPacket(PacketCreator.spawnPlayerMapObject(chr.getClient(), chr, true));
 

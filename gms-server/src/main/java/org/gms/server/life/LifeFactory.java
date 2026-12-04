@@ -462,7 +462,13 @@ public class LifeFactory {
             while (monsterSkillInfoData.getChildByPath(Integer.toString(i)) != null) {
                 int skillId = DataTool.getInt(i + "/skill", monsterSkillInfoData, 0);
                 int skillLv = DataTool.getInt(i + "/level", monsterSkillInfoData, 0);
-                MobSkillType type = MobSkillType.from(skillId).orElseThrow();
+                MobSkillType type = MobSkillType.from(skillId).orElse(null);
+                if (type == null) {
+                    // 部分新版 WZ 的 BOSS 带有本服务端尚不支持的怪物技能，跳过而不是让整只怪物加载失败
+                    log.warn("MOB {} has unsupported mob skill {}, skipped.", mid, skillId);
+                    i++;
+                    continue;
+                }
                 skills.add(new MobSkillId(type, skillLv));
 
                 Data monsterSkillData = monsterData.getChildByPath("skill" + (i + 1));

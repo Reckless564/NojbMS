@@ -47,6 +47,7 @@ public final class WhisperHandler extends AbstractPacketHandler {
     @Override
     public void handlePacket(InPacket p, Client c) {
         byte request = p.readByte();
+        p.readInt(); // v92 CP_UserWhisper 前置 int
         String name = p.readString();
         Character target = c.getWorldServer().getPlayerStorage().getCharacterByName(name);
 

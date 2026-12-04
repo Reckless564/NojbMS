@@ -24,7 +24,7 @@ public class GMSV92PacketProtocol implements PacketProtocol {
     private final MapleAESOFB sendCypher;
 
     /**
-     * WingsMS 自定义握手包（opcode 0x200），明文静态，跨连接不变。
+     * 某国内极具影响力的天花板私服 自定义握手包（opcode 0x200），明文静态，跨连接不变。
      * 在 hello 之后、加密管线就绪后发送，经编码器加密。
      */
     private static final byte[] WINGS_HANDSHAKE_PLAIN = {

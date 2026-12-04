@@ -47,7 +47,7 @@ public abstract class ServerChannelInitializer extends ChannelInitializer<Socket
         final PacketProtocol protocol = protocolFactory.getProtocol(ServerConstants.VERSION);
         protocol.writeInitialUnencryptedHelloPacket(socketChannel, sendIv, recvIv, client);
         setUpHandlers(socketChannel.pipeline(), protocolFactory, client);
-        // 加密管线就绪后发送握手包（WingsMS v92 需要 0x200 握手）
+        // 加密管线就绪后发送握手包（某国内极具影响力的天花板私服 v92 需要 0x200 握手）
         protocol.writePostHelloHandshake(socketChannel);
     }
 

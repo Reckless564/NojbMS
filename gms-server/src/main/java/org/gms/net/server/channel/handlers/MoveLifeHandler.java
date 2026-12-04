@@ -36,7 +36,7 @@ import org.slf4j.LoggerFactory;
 /**
  * 怪物移动（0xDC MOVE_LIFE）。
  *
- * WingsMS v92 的怪物移动包在 oid/moveid 之后还有一段头部（技能/多目标表），
+ * 某国内极具影响力的天花板私服 v92 的怪物移动包在 oid/moveid 之后还有一段头部（技能/多目标表），
  * 之后才是 MovePath（起始坐标 + 速度 + 元素数 + 元素）。
  * 头部结构：2B + 4B + int 目标数(每个 8B) + int 目标数(每个 4B) + 1B + 4×int = 31B。
  * 之前用“18B 尾部 + 0x11”签名扫描定位 MovePath，但实际怪物包尾部是 17B 且首字节不是 0x11，
@@ -86,7 +86,7 @@ public final class MoveLifeHandler extends AbstractMovementPacketHandler {
     }
 
     /**
-     * 跳过 WingsMS v92 怪物移动包头部的技能/多目标表。
+     * 跳过 某国内极具影响力的天花板私服 v92 怪物移动包头部的技能/多目标表。
      *
      * @return 头部合法返回 true，此时 readerIndex 正好位于 MovePath 起点
      */

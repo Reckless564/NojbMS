@@ -44,7 +44,7 @@ public final class CreateCharHandler extends AbstractPacketHandler {
         int job = p.readInt();
         int subJob = 0;
         if (c.hasWingsPacketPrefix()) {
-            subJob = p.readShort();  // WingsMS 客户端在 job 之后额外发送 2 字节：子职业/特殊职业标记
+            subJob = p.readShort();  // 某国内极具影响力的天花板私服 客户端在 job 之后额外发送 2 字节：子职业/特殊职业标记
         }
         int face = p.readInt();
 
@@ -61,7 +61,7 @@ public final class CreateCharHandler extends AbstractPacketHandler {
         log.info("DEBUG CREATE name={} job={} subJob={} face={} hair={} hairColor={} skin={} top={} bottom={} shoes={} weapon={} gender={}",
                 name, job, subJob, face, hair, hairColor, skinColor, top, bottom, shoes, weapon, gender);
 
-        // WingsMS v92 建角界面：job 0..4 = 骑士团 / 冒险家 / 战神 / 龙神 / 暗影双刀
+        // 某国内极具影响力的天花板私服 v92 建角界面：job 0..4 = 骑士团 / 冒险家 / 战神 / 龙神 / 暗影双刀
         // 暗影双刀可能由 job=4 表示，也可能由 job=1 + subJob=1 表示，两种都兼容
         boolean dualBlade = job == 4 || (job == 1 && subJob == 1);
 

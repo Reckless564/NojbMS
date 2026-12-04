@@ -151,14 +151,16 @@ public class ItemAction extends AbstractQuestAction {
             }
 
             InventoryManipulator.removeById(chr.getClient(), type, itemid, quantity, true, false);
-            chr.dropMessage(6, I18nUtil.getMessage("Quest.take.item", ItemInformationProvider.getInstance().getName(itemid), quantity));
+            // 使用客户端原生状态消息（与“得到经验值/人气度减少”同款式），负数表示交出
+            chr.sendPacket(PacketCreator.getShowItemGain(itemid, (short) -quantity, false));
         }
 
         for (ItemData iEntry : giveItem) {
             int itemid = iEntry.getId(), count = iEntry.getCount(), period = iEntry.getPeriod();    // thanks Vcoc for noticing quest milestone item not getting removed from inventory after a while
 
             InventoryManipulator.addById(chr.getClient(), itemid, (short) count, "", -1, period > 0 ? (System.currentTimeMillis() + MINUTES.toMillis(period)) : -1);
-            chr.dropMessage(6, I18nUtil.getMessage("Quest.reward.item", ItemInformationProvider.getInstance().getName(itemid), count));
+            // 使用客户端原生状态消息（与“得到经验值/人气度减少”同款式）
+            chr.sendPacket(PacketCreator.getShowItemGain(itemid, (short) count, false));
         }
     }
 

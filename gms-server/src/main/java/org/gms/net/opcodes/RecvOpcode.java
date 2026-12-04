@@ -23,7 +23,7 @@ package org.gms.net.opcodes;
 
 public enum RecvOpcode implements Opcode {
     CUSTOM_PACKET(0x3713),//13 37 lol // 自定义封包
-    WINGS_HEARTBEAT(0x200), // WingsMS 自定义心跳保活包（客户端每 6 秒发送一次）
+    WINGS_HEARTBEAT(0x200), // 某国内极具影响力的天花板私服 自定义心跳保活包（客户端每 6 秒发送一次）
 
     LOGIN_PASSWORD(0x1), // 登录密码
     GUEST_LOGIN(0x2), // 游客登录
@@ -41,7 +41,7 @@ public enum RecvOpcode implements Opcode {
     NAME_TRANSFER(0x10), // 名称转移
     WORLD_TRANSFER(0x12), // 世界转移
     CHAR_SELECT(0x13), // 角色选择
-    WINGS_CHAR_SELECT(0x26), // WingsMS 客户端选角（实测 opcode，结构同 CHAR_SELECT）
+    WINGS_CHAR_SELECT(0x26), // 某国内极具影响力的天花板私服 客户端选角（实测 opcode，结构同 CHAR_SELECT）
     PLAYER_LOGGEDIN(0x14), // 玩家已登录
     CHECK_CHAR_NAME(0x15), // 检查角色名称
     CREATE_CHAR(0x16), // 创建角色

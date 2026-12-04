@@ -37,16 +37,15 @@ public final class MovePlayerHandler extends AbstractMovementPacketHandler {
     }
 
     private void move(InPacket p, Character mover) {
-        // WingsMS v92：opcode（及 Wings 4 字节前缀，已在 Client.channelRead 跳过）之后还有 29 字节头部，
+        // 某国内极具影响力的天花板私服 v92：opcode（及 Wings 4 字节前缀，已在 Client.channelRead 跳过）之后还有 29 字节头部，
         // 之后才是 MovePath（起始坐标 + 速度 + 元素数 + 元素）。官方抓包实测，v83 的 8 字节是错的，
         // 会导致服务端记录的玩家坐标全部错乱。
         p.skip(29);
         try {   // thanks Sa for noticing empty movement sequences crashing players
             int movementDataStart = p.getPosition();
             updatePosition(p, mover, 0);
-            // MovePath 之后固定 18 字节尾部（首字节 0x11），转发给其他客户端时一并带上
-            p.skip(Math.min(18, p.available()));
-            long movementDataLength = p.getPosition() - movementDataStart; //how many bytes were read by updatePosition
+            // v92 下 MovePath 之后还有 18 字节 C2S 专用尾部，S2C 不携带，转发长度需在尾部之前截断
+            long movementDataLength = p.getPosition() - movementDataStart;
             p.seek(movementDataStart);
 
             MapleMap map = mover.getMap();

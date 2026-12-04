@@ -37,6 +37,7 @@ public final class GeneralChatHandler extends AbstractPacketHandler {
 
     @Override
     public void handlePacket(InPacket p, Client c) {
+        p.readInt(); // v92 CP_UserChat 前置 int
         String s = p.readString();
         Character chr = c.getPlayer();
         if (chr.getAutoBanManager().getLastSpam(7) + 200 > currentServerTime()) {

@@ -174,7 +174,7 @@ public final class ChangeMapHandler extends AbstractPacketHandler {
             }
 
             if (portal != null) {
-                // WingsMS：0x2E 移动包未更新服务端坐标，这里不做距离校验，否则传送门会被拒绝
+                // 某国内极具影响力的天花板私服：0x2E 移动包未更新服务端坐标，这里不做距离校验，否则传送门会被拒绝
                 portal.enterPortal(c);
             } else {
                 c.sendPacket(PacketCreator.enableActions());

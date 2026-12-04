@@ -62,11 +62,11 @@ public enum SendOpcode implements Opcode {
     FORCED_STAT_RESET(0x24), // 强制重置状态
     UPDATE_SKILLS(0x25), // 更新技能
     SKILL_USE_RESULT(0x26), // 技能使用结果
-    WINGS_QUERY_ACK(0x26), // WingsMS 适配器查询回包（与 0x26 复用）
-    WINGS_HEARTBEAT_ACK(0x205), // WingsMS 心跳 0x200 的应答（官方链路实测为空包）
-    WINGS_FIELD_EXTRA1(0x206), // WingsMS 字段握手包 1（官方每次 SET_FIELD 后必发，会话内恒定、仅含 cid）
-    WINGS_FIELD_EXTRA2(0x207), // WingsMS 字段握手包 2（官方每次 SET_FIELD 后必发，会话内恒定、仅含 cid）
-    WINGS_CHANNEL_HELLO(0x208), // WingsMS 频道连接握手（官方链路实测 payload=00）
+    WINGS_QUERY_ACK(0x26), // 某国内极具影响力的天花板私服 适配器查询回包（与 0x26 复用）
+    WINGS_HEARTBEAT_ACK(0x205), // 某国内极具影响力的天花板私服 心跳 0x200 的应答（官方链路实测为空包）
+    WINGS_FIELD_EXTRA1(0x206), // 某国内极具影响力的天花板私服 字段握手包 1（官方每次 SET_FIELD 后必发，会话内恒定、仅含 cid）
+    WINGS_FIELD_EXTRA2(0x207), // 某国内极具影响力的天花板私服 字段握手包 2（官方每次 SET_FIELD 后必发，会话内恒定、仅含 cid）
+    WINGS_CHANNEL_HELLO(0x208), // 某国内极具影响力的天花板私服 频道连接握手（官方链路实测 payload=00）
     FAME_RESPONSE(0x27), // 声望响应
     SHOW_STATUS_INFO(0x28), // 显示状态信息
     OPEN_FULL_CLIENT_DOWNLOAD_LINK(0x29), // 打开完整客户端下载链接
@@ -174,7 +174,7 @@ public enum SendOpcode implements Opcode {
     FIELD_EFFECT(0x99), // 场景效果
     FIELD_OBSTACLE_ONOFF(0x9A), // 场景障碍物开关
     // 原来误写为 0x8C，与 SET_FIELD 撞码：换图时发送“障碍物列表=0”的 4 字节包，
-    // WingsMS 客户端会把 0x8C 当成 SET_FIELD 解析并报 error 38（已到文件结尾）。
+    // 某国内极具影响力的天花板私服 客户端会把 0x8C 当成 SET_FIELD 解析并报 error 38（已到文件结尾）。
     // 官方换图/进图包序列末尾正是 0x9B len=4 的 00 00 00 00，v92 实为 0x9B。
     FIELD_OBSTACLE_ONOFF_LIST(0x9B), // 场景障碍物开关列表
     FIELD_OBSTACLE_ALL_RESET(0x9C), // 重置所有场景障碍物
@@ -194,7 +194,7 @@ public enum SendOpcode implements Opcode {
     ARIANT_ARENA_SHOW_RESULT(0xAA), // ARIANT竞技场显示结果
     PYRAMID_GAUGE(0xAB), // 金字塔计数器
     PYRAMID_SCORE(0xAC), // 金字塔分数
-    QUICKSLOT_INIT(0xAD),//LP_QuickslotMappedInit // 快捷栏初始化（WingsMS v92 官方抓包：0xAD，1 字节 00）
+    QUICKSLOT_INIT(0xAD),//LP_QuickslotMappedInit // 快捷栏初始化（某国内极具影响力的天花板私服 v92 官方抓包：0xAD，1 字节 00）
     SPAWN_PLAYER(0xB1), // 生成玩家
     REMOVE_PLAYER_FROM_MAP(0xB2), // 从地图移除玩家
     CHATTEXT(0xB3), // 聊天文本（类型0）
@@ -239,7 +239,7 @@ public enum SendOpcode implements Opcode {
     GUILD_MARK_CHANGED(0xE7), // 公会标志改变
     THROW_GRENADE(0x3DC), // TODO v92 未确认：v83 手榴弹包占位，避免与 REMOVE_SPECIAL_MAPOBJECT(0xCC) 冲突
     CANCEL_CHAIR(0xE9), // 取消椅子
-    SHOW_ITEM_GAIN_INCHAT(0x3DB), // TODO v92 未确认：占位，避免与 SUMMON_ATTACK(0xCE) 冲突
+    SHOW_ITEM_GAIN_INCHAT(0xEB), // v92 CP_UserLocal 效果（USER_EFFECT_LOCAL），首个字节为效果类型
     DOJO_WARP_UP(0xEC), // 武道馆传送准备
     LUCKSACK_PASS(0xEE), // 幸运袋成功
     LUCKSACK_FAIL(0xEF), // 幸运袋失败

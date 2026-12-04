@@ -144,7 +144,7 @@ public abstract class AbstractMovementPacketHandler extends AbstractPacketHandle
     }
 
     /**
-     * WingsMS v92 移动路径（MovePath）解析：
+     * 某国内极具影响力的天花板私服 v92 移动路径（MovePath）解析：
      * [startX short][startY short][vx short][vy short][count byte] + count 个元素。
      * 返回最终落点（绝对坐标元素覆盖，相对位移元素累加）。
      *

@@ -89,6 +89,9 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
             if (mySkill == null) {
                 mySkill = SkillFactory.getSkill(skill);
             }
+            if (mySkill == null) {
+                return null;
+            }
 
             int skillLevel = chr.getSkillLevel(mySkill);
             if (skillLevel == 0 && GameConstants.isPqSkillMap(chr.getMapId()) && GameConstants.isPqSkill(mySkill.getId())) {
@@ -650,62 +653,260 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
     }
 
     /**
-     * WingsMS v92 近战攻击包专用解析（实测格式，非标准 v92）。
+     * 某国内极具影响力的天花板私服 v92 近战攻击包专用解析（实测格式，非标准 v92）。
      *
      * 包体（Client.channelRead 已跳过 4 字节 Wings 计数器）实测布局：
-     *   [0]       action（0/3）
+     *   [0]       action（实测 0x1B/0x1E/0x21/0x25 等，随动作变化，不能作为判据）
      *   [1..8]    8 字节随机种子（每次攻击随机、重复两遍）
-     *   [9]       numAttackedAndDamage（0x11 = 1 只怪 × 1 段伤害；0x01 = 空挥）
-     *   [10..13]  魔数 53 88 54 A8（跨会话恒定）
+     *   [9]       numAttackedAndDamage（0x11 = 1 只怪 × 1 段；0x16 = 1 只怪 × 6 段；0x01 = 空挥）
+     *   [10..13]  4 字节随机/密钥区（跨会话会变化，不能作为判据）
+     *   [18..21]  技能 id（int 小端，明文；普通攻击为 0）
      *   [51..54]  目标怪物 oid
      *   [55..68]  目标信息 14 字节（位置等，按标准 v92 skip(14) 对齐）
-     *   [69..72]  伤害 int（明文，官方抓包用 0x122 剩余血量百分比验证吻合）
+     *   [69..]    伤害 int × numDamage（明文，官方抓包用 0x122 剩余血量百分比验证吻合）
+     *   尾部      4~8 字节
      *
-     * 目前仅覆盖“1 只怪 × 1 段伤害”的普通攻击，其它形态返回 null 走原标准解析。
+     * [18..21] 逆向依据：客户端 FUN_0090a950 直接把技能对象首字段写入该位置，
+     * 并以同一字段对比技能 id 分支（4201005 Savage Blow=0x401A2D、4201004 Steal=0x401A2C
+     * 均与抓包一致），故此处即技能 id 明文。
      */
     protected AttackInfo parseWingsAttack(InPacket p, Character chr) {
         byte[] data = p.getBytes();
-        if (data.length < 74) {
-            return null;
-        }
-        // 注意：偏移 10..13 的 4 字节在不同会话会变化（有时 53 88 54 A8，有时 FF FF FF FF），
-        // 那是客户端的随机/密钥区，不能作为判据。稳定锚点是 counts(9)、目标 oid(51)、伤害(69)。
-        if ((data[0] & 0xFF) > 0x20) {
+        // 头部 51 字节 + 每个目标 (oid 4 + 目标信息 14 + 伤害 4×段数) + 尾部 4~8 字节
+        if (data.length < 51) {
             return null;
         }
         int numAttackedAndDamage = data[9] & 0xFF;
         int numAttacked = (numAttackedAndDamage >>> 4) & 0xF;
         int numDamage = numAttackedAndDamage & 0xF;
-        if (numAttacked != 1 || numDamage != 1) {
+        // 空挥包 counts=0x01（numAttacked=0）是合法攻击，必须由本解析器消费，
+        // 否则会回落标准 v92 解析并误读混淆头（NPE、伤害丢失、客户端卡动作）。
+        if (numDamage <= 0) {
             return null;
         }
-        int oid = (data[51] & 0xFF) | ((data[52] & 0xFF) << 8) | ((data[53] & 0xFF) << 16) | ((data[54] & 0xFF) << 24);
-        int damage = (data[69] & 0xFF) | ((data[70] & 0xFF) << 8) | ((data[71] & 0xFF) << 16) | ((data[72] & 0xFF) << 24);
-        if (oid <= 0 || damage < 0 || damage > 100_000_000) {
+        // [18..21]：技能 id 明文（小端）。普通攻击固定为 0。
+        int skillId = readIntLE(data, 18);
+        if (skillId < 0 || skillId > 99_999_999) {
             return null;
         }
-        // 校验目标必须是本图存活怪物，避免字段误判时误伤
-        if (chr == null || chr.getMap() == null || chr.getMap().getMonsterByOid(oid) == null) {
+        int bodyEnd = 51 + numAttacked * (4 + 14 + numDamage * 4);
+        if (data.length < bodyEnd || data.length > bodyEnd + 16) {
             return null;
         }
 
+        Map<Integer, List<Integer>> allDamage = new HashMap<>();
+        int offset = 51;
+        for (int i = 0; i < numAttacked; i++) {
+            int oid = readIntLE(data, offset);
+            offset += 4 + 14;
+            if (oid <= 0) {
+                return null;
+            }
+            List<Integer> dmg = new ArrayList<>(numDamage);
+            for (int j = 0; j < numDamage; j++) {
+                int damage = readIntLE(data, offset);
+                offset += 4;
+                if (damage < 0 || damage > 100_000_000) {
+                    return null;
+                }
+                dmg.add(damage);
+            }
+            allDamage.put(oid, dmg);
+        }
+        // 目标已死亡/已离开地图时不回落标准解析（applyAttack 会忽略找不到的怪物），
+        // 避免旧目标包被标准解析器误读而 NPE。
+
         AttackInfo ret = new AttackInfo();
         ret.numAttackedAndDamage = numAttackedAndDamage;
-        ret.numAttacked = 1;
-        ret.numDamage = 1;
-        ret.skill = 0;
+        ret.numAttacked = numAttacked;
+        ret.numDamage = numDamage;
+        // Wings 客户端把技能 id 明文写在混淆头 [18..21]
+        ret.skill = skillId;
         ret.skilllevel = 0;
-        ret.stance = data[0] & 0xFF;
-        ret.direction = 0;
-        ret.display = 0;
-        ret.speed = 4;
-        ret.allDamage = new HashMap<>();
-        List<Integer> dmg = new ArrayList<>();
-        dmg.add(damage);
-        ret.allDamage.put(oid, dmg);
+        if (skillId > 0 && chr != null) {
+            ret.skilllevel = chr.getSkillLevel(skillId);
+            if (ret.skilllevel == 0 && GameConstants.isPqSkillMap(chr.getMapId()) && GameConstants.isPqSkill(skillId)) {
+                ret.skilllevel = 1;
+            }
+        }
+        // 服务端 WZ 没有该技能、或玩家未学习该技能时，按普通攻击结算，
+        // 避免 getAttackEffect 返回 null 导致无伤害或 NPE。
+        if (ret.skill > 0 && (ret.skilllevel <= 0 || SkillFactory.getSkill(ret.skill) == null)) {
+            ret.skill = 0;
+            ret.skilllevel = 0;
+        }
+        // 头部字段位置与 Vertisy v92 parseDamage 一致：
+        // [38]=display(nOption)、[39]=action(bLeft/nAction)、[40]=stance(nAttackType)、[42]=speed
+        // action 必须透传，否则远端客户端按 action=0 播放攻击动画，加载无效的
+        // Character/Afterimage/xxx 节点并抛 error 5。
+        ret.display = data[38] & 0xFF;
+        ret.direction = data[39] & 0xFF;
+        ret.stance = data[40] & 0xFF;
+        ret.speed = data[42] & 0xFF;
+        ret.allDamage = allDamage;
         p.skip(data.length);
-        log.info("WINGS_ATK oid={} dmg={} counts=0x{}", oid, damage, Integer.toHexString(numAttackedAndDamage));
+        log.info("WINGS_ATK skill={} lv={} targets={} hits={} counts=0x{} dmg={}", skillId, ret.skilllevel, numAttacked, numDamage, Integer.toHexString(numAttackedAndDamage), allDamage.values());
         return ret;
+    }
+
+    /**
+     * 某国内极具影响力的天花板私服 v92 远程攻击包（op=0x32）专用解析。
+     *
+     * 与近战共用 51 字节混淆头：[9]=counts，[18..21]=技能 id（小端明文）。
+     * 实测明文结构：
+     *   [51..55]  5 字节前置（00 00 00 00 1E）
+     *   暴风箭雨/穿透箭/速射等技能额外多 4 字节
+     *   每个目标：[oid 4][目标信息 14][伤害 4×段数][4 字节校验]
+     *   尾部 8 字节
+     */
+    protected AttackInfo parseWingsRangedAttack(InPacket p, Character chr) {
+        byte[] data = p.getBytes();
+        if (data.length < 60) {
+            return null;
+        }
+        int numAttackedAndDamage = data[9] & 0xFF;
+        int numAttacked = (numAttackedAndDamage >>> 4) & 0xF;
+        int numDamage = numAttackedAndDamage & 0xF;
+        if (numDamage <= 0) {
+            return null;
+        }
+        int skillId = readIntLE(data, 18);
+        if (skillId < 0 || skillId > 99_999_999) {
+            return null;
+        }
+        Map<Integer, List<Integer>> allDamage = new HashMap<>();
+        if (numAttacked > 0) {
+            boolean extra = skillId == 3121004 || skillId == 3221001 || skillId == 5221004 || skillId == 13111002;
+            int start = 51 + (extra ? 9 : 5);
+            int step = 4 + 14 + numDamage * 4;
+            int withTrailer = start + numAttacked * (step + 4);
+            int withoutTrailer = start + numAttacked * step;
+            boolean trailer;
+            if (data.length >= withTrailer + 4 && data.length <= withTrailer + 16) {
+                trailer = true;
+            } else if (data.length >= withoutTrailer + 4 && data.length <= withoutTrailer + 16) {
+                trailer = false;
+            } else {
+                return null;
+            }
+            int offset = start;
+            for (int i = 0; i < numAttacked; i++) {
+                int oid = readIntLE(data, offset);
+                if (oid <= 0) {
+                    return null;
+                }
+                offset += 18;
+                List<Integer> dmg = new ArrayList<>(numDamage);
+                for (int j = 0; j < numDamage; j++) {
+                    int damage = readIntLE(data, offset);
+                    offset += 4;
+                    if (damage < 0 || damage > 100_000_000) {
+                        return null;
+                    }
+                    dmg.add(damage);
+                }
+                if (trailer) {
+                    offset += 4;
+                }
+                allDamage.put(oid, dmg);
+            }
+        }
+        AttackInfo ret = buildWingsAttackInfo(data, chr, numAttackedAndDamage, numAttacked, numDamage, skillId, allDamage, true, false);
+        p.skip(data.length);
+        return ret;
+    }
+
+    /**
+     * 某国内极具影响力的天花板私服 v92 魔法攻击包（op=0x33）专用解析。
+     *
+     * 同样使用 51 字节混淆头。实测明文结构：
+     *   [51..74]  24 字节前置（含施法动作等）
+     *   每个目标：[oid 4][目标信息 14][伤害 4×段数][4 字节校验]，步长 26（单段时）
+     *   尾部 5 字节
+     */
+    protected AttackInfo parseWingsMagicAttack(InPacket p, Character chr) {
+        byte[] data = p.getBytes();
+        if (data.length < 60) {
+            return null;
+        }
+        int numAttackedAndDamage = data[9] & 0xFF;
+        int numAttacked = (numAttackedAndDamage >>> 4) & 0xF;
+        int numDamage = numAttackedAndDamage & 0xF;
+        if (numDamage <= 0) {
+            return null;
+        }
+        int skillId = readIntLE(data, 18);
+        if (skillId < 0 || skillId > 99_999_999) {
+            return null;
+        }
+        Map<Integer, List<Integer>> allDamage = new HashMap<>();
+        if (numAttacked > 0) {
+            int step = 4 + 14 + numDamage * 4 + 4;
+            int start = data.length - 5 - numAttacked * step;
+            if (start < 51 || start > 110) {
+                return null;
+            }
+            int offset = start;
+            for (int i = 0; i < numAttacked; i++) {
+                int oid = readIntLE(data, offset);
+                if (oid <= 0) {
+                    return null;
+                }
+                offset += 18;
+                List<Integer> dmg = new ArrayList<>(numDamage);
+                for (int j = 0; j < numDamage; j++) {
+                    int damage = readIntLE(data, offset);
+                    offset += 4;
+                    if (damage < 0 || damage > 100_000_000) {
+                        return null;
+                    }
+                    dmg.add(damage);
+                }
+                offset += 4;
+                allDamage.put(oid, dmg);
+            }
+        }
+        AttackInfo ret = buildWingsAttackInfo(data, chr, numAttackedAndDamage, numAttacked, numDamage, skillId, allDamage, false, true);
+        p.skip(data.length);
+        return ret;
+    }
+
+    private AttackInfo buildWingsAttackInfo(byte[] data, Character chr, int numAttackedAndDamage, int numAttacked,
+                                            int numDamage, int skillId, Map<Integer, List<Integer>> allDamage,
+                                            boolean ranged, boolean magic) {
+        AttackInfo ret = new AttackInfo();
+        ret.numAttackedAndDamage = numAttackedAndDamage;
+        ret.numAttacked = numAttacked;
+        ret.numDamage = numDamage;
+        ret.skill = skillId;
+        ret.skilllevel = 0;
+        if (skillId > 0 && chr != null) {
+            ret.skilllevel = chr.getSkillLevel(skillId);
+            if (ret.skilllevel == 0 && GameConstants.isPqSkillMap(chr.getMapId()) && GameConstants.isPqSkill(skillId)) {
+                ret.skilllevel = 1;
+            }
+        }
+        // 服务端没有该技能、或玩家未学习该技能时按普通攻击结算，避免 NPE
+        if (ret.skill > 0 && (ret.skilllevel <= 0 || SkillFactory.getSkill(ret.skill) == null)) {
+            ret.skill = 0;
+            ret.skilllevel = 0;
+        }
+        // 同近战：display/action/stance/speed 位于混淆头固定偏移（见 parseWingsAttack）
+        ret.display = data[38] & 0xFF;
+        ret.direction = data[39] & 0xFF;
+        ret.stance = data[40] & 0xFF;
+        ret.speed = data[42] & 0xFF;
+        ret.ranged = ranged;
+        ret.magic = magic;
+        ret.allDamage = allDamage;
+        return ret;
+    }
+
+    private static int readIntLE(byte[] data, int offset) {
+        if (offset + 4 > data.length) {
+            return -1;
+        }
+        return (data[offset] & 0xFF) | ((data[offset + 1] & 0xFF) << 8) | ((data[offset + 2] & 0xFF) << 16) | ((data[offset + 3] & 0xFF) << 24);
     }
 
     protected AttackInfo parseDamage(InPacket p, Character chr, boolean ranged, boolean magic) {
@@ -812,9 +1013,14 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
         StatEffect effect = null;
         if (ret.skill != 0) {
             Skill skill = SkillFactory.getSkill(ret.skill);
-            effect = skill.getEffect(ret.skilllevel);
-
-            if (magic) {
+            if (skill != null) {
+                effect = skill.getEffect(ret.skilllevel);
+            }
+            if (effect == null) {
+                // 服务端 WZ 中不存在该技能（客户端与服务端技能表不一致）时按普通攻击结算，避免 NPE
+                ret.skill = 0;
+                ret.skilllevel = 0;
+            } else if (magic) {
                 // Since the skill is magic based, use the magic formula
                 if (chr.getJob() == Job.IL_ARCHMAGE || chr.getJob() == Job.IL_MAGE) {
                     int skillLvl = chr.getSkillLevel(ILMage.ELEMENT_AMPLIFICATION);
@@ -928,7 +1134,8 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
         boolean shadowPartner = chr.getBuffEffect(BuffStat.SHADOWPARTNER) != null;
 
         if (ret.skill != 0) {
-            int fixed = ret.getAttackEffect(chr, SkillFactory.getSkill(ret.skill)).getFixDamage();
+            StatEffect fixEffect = ret.getAttackEffect(chr, SkillFactory.getSkill(ret.skill));
+            int fixed = fixEffect != null ? fixEffect.getFixDamage() : 0;
             if (fixed > 0) {
                 calcDmgMax = fixed;
             }

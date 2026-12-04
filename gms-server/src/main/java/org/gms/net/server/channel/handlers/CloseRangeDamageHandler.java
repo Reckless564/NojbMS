@@ -62,7 +62,7 @@ public final class CloseRangeDamageHandler extends AbstractDealDamageHandler {
         }
         chr.getAutobanManager().spam(8);*/
 
-        // WingsMS v92 客户端近战包为私有格式，先按实测格式解析；失败再走标准 v92 解析
+        // 某国内极具影响力的天花板私服 v92 客户端近战包为私有格式，先按实测格式解析；失败再走标准 v92 解析
         AttackInfo attack = parseWingsAttack(p, chr);
         if (attack == null) {
             attack = parseDamage(p, chr, false, false);
@@ -168,7 +168,10 @@ public final class CloseRangeDamageHandler extends AbstractDealDamageHandler {
         }
         int attackCount = 1;
         if (attack.skill != 0) {
-            attackCount = attack.getAttackEffect(chr, null).getAttackCount();
+            StatEffect attackEffect = attack.getAttackEffect(chr, null);
+            if (attackEffect != null) {
+                attackCount = attackEffect.getAttackCount();
+            }
         }
         if (numFinisherOrbs == 0 && GameConstants.isFinisherSkill(attack.skill)) {
             return;
@@ -182,14 +185,16 @@ public final class CloseRangeDamageHandler extends AbstractDealDamageHandler {
             c.sendPacket(PacketCreator.serverNotice(5, I18nUtil.getMessage("Dojo.secretSkill.energyReset")));
         } else if (attack.skill > 0) {
             Skill skill = SkillFactory.getSkill(attack.skill);
-            int skillLevel = pyramidSkill ? 1 : chr.getSkillLevel(skill);
-            StatEffect effect_ = skill.getEffect(skillLevel);
-            if (effect_.getCooldown() > 0) {
-                if (chr.skillIsCooling(attack.skill)) {
-                    return;
-                } else {
-                    c.sendPacket(PacketCreator.skillCooldown(attack.skill, effect_.getCooldown()));
-                    chr.addCooldown(attack.skill, currentServerTime(), SECONDS.toMillis(effect_.getCooldown()));
+            if (skill != null) {
+                int skillLevel = pyramidSkill ? 1 : chr.getSkillLevel(skill);
+                StatEffect effect_ = skill.getEffect(skillLevel);
+                if (effect_ != null && effect_.getCooldown() > 0) {
+                    if (chr.skillIsCooling(attack.skill)) {
+                        return;
+                    } else {
+                        c.sendPacket(PacketCreator.skillCooldown(attack.skill, effect_.getCooldown()));
+                        chr.addCooldown(attack.skill, currentServerTime(), SECONDS.toMillis(effect_.getCooldown()));
+                    }
                 }
             }
         }

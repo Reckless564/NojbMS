@@ -140,7 +140,7 @@ public final class PacketProcessor {
 
     private void registerCommonHandlers() {
         registerHandler(RecvOpcode.PONG, new KeepAliveHandler());
-        // WingsMS 客户端用 0x200 心跳保活（而非标准 PING/PONG），需回 0x205 空包（官方 loader 行为）
+        // 某国内极具影响力的天花板私服 客户端用 0x200 心跳保活（而非标准 PING/PONG），需回 0x205 空包（官方 loader 行为）
         registerHandler(RecvOpcode.WINGS_HEARTBEAT, new WingsHeartbeatHandler());
         registerHandler(RecvOpcode.CUSTOM_PACKET, new CustomPacketHandler());
     }

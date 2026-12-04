@@ -258,7 +258,7 @@ public class Client extends ChannelInboundHandlerAdapter {
             packet.seek(loginPos);
         }
         if (wingsPacketPrefix && packet.available() >= 4) {
-            // WingsMS 客户端在 opcode 之后、业务字段之前固定发送 4 字节前缀
+            // 某国内极具影响力的天花板私服 客户端在 opcode 之后、业务字段之前固定发送 4 字节前缀
             packet.skip(4);
         }
         if (wingsPacketPrefix) {
@@ -1812,6 +1812,16 @@ public class Client extends ChannelInboundHandlerAdapter {
             if (fieldMovementGeneration == generation) {
                 fieldMovementReady = true;
             }
+        }
+    }
+
+    /**
+     * 解卡用：强制恢复移动入口，避免某次切图中断后 fieldMovementReady 永久为 false，
+     * 导致客户端后续所有移动包被丢弃。
+     */
+    public void resetFieldMovementState() {
+        synchronized (fieldMovementLock) {
+            fieldMovementReady = true;
         }
     }
 

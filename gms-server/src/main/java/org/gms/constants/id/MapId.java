@@ -19,8 +19,8 @@ public class MapId {
     public static final int FM_ENTRANCE = 910000000;
 
     // Beginner
-    // 原北斗「青苹果乐园」为自定义地图 4，当前 WingsMS v92 客户端/服务端 WZ 均无该地图，
-    // 改用客户端自带的旧版新手出生图 0「彩虹岛 - 与WingsMS一同出生！」
+    // 原北斗「青苹果乐园」为自定义地图 4，当前 某国内极具影响力的天花板私服 v92 客户端/服务端 WZ 均无该地图，
+    // 改用客户端自带的旧版新手出生图 0「彩虹岛 - 与某国内极具影响力的天花板私服一同出生！」
     public static final int NOJBMS_BEGINNER = 0;
     public static final int MUSHROOM_TOWN = 10000;
     // Town

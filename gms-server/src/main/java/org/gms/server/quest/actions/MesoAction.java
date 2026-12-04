@@ -26,7 +26,6 @@ import org.gms.provider.Data;
 import org.gms.provider.DataTool;
 import org.gms.server.quest.Quest;
 import org.gms.server.quest.QuestActionType;
-import org.gms.util.I18nUtil;
 import org.gms.util.NumberTool;
 
 /**
@@ -54,11 +53,8 @@ public class MesoAction extends AbstractQuestAction {
             // 任务金币不受任务倍率影响（任务倍率只作用于任务经验）
             gain = NumberTool.floatToInt(gain * chr.getMesoRate());
         }
-        // 客户端会把该金币提示渲染成“获得人气”，改由服务端发系统消息，避免提示与实际奖励不符。
-        chr.gainMeso(gain, false, false, false);
-        if (gain > 0) {
-            chr.dropMessage(6, I18nUtil.getMessage("Quest.reward.meso", gain));
-        }
+        // 使用客户端原生金币状态行（“金币增加了/减少了 (±N)”），与任务经验提示同款式
+        chr.gainMeso(gain, true, false, true);
     }
 
     public static void runAction(Character chr, int gain) {

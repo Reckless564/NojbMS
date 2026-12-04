@@ -55,6 +55,10 @@ function action(mode, type, selection)
 			cm.getPlayer().getCashShop().gainCash(1, cashQty *10000);
 			cm.getPlayer().getCashShop().gainCash(2, cashQty *10000);
 
+			// 点券没有原生获取提示，手动在聊天框输出
+			cm.dropMessage(6, "获取赞助点券 (+" + (cashQty * 10000) + ")");
+			cm.dropMessage(6, "获取投票点券 (+" + (cashQty * 10000) + ")");
+
 			cm.sendOk("恭喜您获得：\n"
 				+ "#b" + mesoQty + "#k 万金币\n"
 				+ "#b" + cashQty + "#k 万赞助点券\n"

@@ -194,7 +194,7 @@ public class PacketCreator {
         p.writeShort(chr.getDex()); // dex
         p.writeShort(chr.getInt()); // int
         p.writeShort(chr.getLuk()); // luk
-        // WingsMS v92 客户端：HP/MP 为 int（官方抓包确认，short 会导致角色列表解析错位 error 38）
+        // 某国内极具影响力的天花板私服 v92 客户端：HP/MP 为 int（官方抓包确认，short 会导致角色列表解析错位 error 38）
         p.writeInt(chr.getHp());
         p.writeInt(chr.getClientMaxHp());
         p.writeInt(chr.getMp());
@@ -206,16 +206,16 @@ public class PacketCreator {
             p.writeShort(chr.getRemainingSp()); // remaining sp
         }
         p.writeInt((int) chr.getExp()); // current exp（角色信息包为 4 字节，等级 201+ 时会截断，进入游戏后由 STAT_CHANGED 的 long 覆盖）
-        p.writeInt(chr.getFame()); // fame（WingsMS v92 为 int）
+        p.writeInt(chr.getFame()); // fame（某国内极具影响力的天花板私服 v92 为 int）
         p.writeInt(chr.getGachaExp()); //Gacha Exp
-        // WingsMS v92 官方抓包：gachaExp 之后、mapId 之前还有一个 short 字段（值 0），
+        // 某国内极具影响力的天花板私服 v92 官方抓包：gachaExp 之后、mapId 之前还有一个 short 字段（值 0），
         // 地图 ID 因此位于 stats 内偏移 96 而不是 94；少写这 2 字节会让客户端把
         // mapId 的高 2 字节当成地图（100000000 -> 0x05F5 = 1525，加载 Map0/1525 失败）。
         p.writeShort(0); // 未知 short（官方为 0）
         p.writeInt(chr.getMapId()); // current map id
         p.writeByte(chr.getInitialSpawnPoint()); // spawnpoint
         p.writeInt(0); // nPlayTime
-        p.writeShort(chr.getSubJob()); // v92 subJob（WingsMS v92 为 short，官方抓包确认）
+        p.writeShort(chr.getSubJob()); // v92 subJob（某国内极具影响力的天花板私服 v92 为 short，官方抓包确认）
     }
 
     protected static void addCharLook(final OutPacket p, Character chr, boolean mega) {
@@ -250,7 +250,7 @@ public class PacketCreator {
         addMonsterBookInfo(p, chr);
         addNewYearInfo(p, chr);
         addAreaInfo(p, chr);//assuming it stayed here xd
-        // WingsMS v92：区域信息之后固定两个 short 0（AdminShopCount、WildHunterInfo）。
+        // 某国内极具影响力的天花板私服 v92：区域信息之后固定两个 short 0（AdminShopCount、WildHunterInfo）。
         // 官方抓包 7696..7699 为 4 个 0；北斗原来只写一个 short，导致客户端尾部字段少 2 字节、卡在选角。
         p.writeShort(0);
         p.writeShort(0);
@@ -474,7 +474,7 @@ public class PacketCreator {
         long expNibble = (ExpTable.getExpNeededForLevel(ii.getEquipLevelReq(item.getItemId())) * equip.getItemExp());
         expNibble /= ExpTable.getEquipExpNeededForLevel(itemLevel);
 
-        // WingsMS v92 官方抓包：普通装备尾部 46B、现金装备尾部 38B（无 liSN）。
+        // 某国内极具影响力的天花板私服 v92 官方抓包：普通装备尾部 46B、现金装备尾部 38B（无 liSN）。
         // nDurability 普通装备为 -1；写成 0 会被客户端判定为装备不可用（红名、无法穿戴）。
         p.writeByte(0);                  // nLevelUpType
         p.writeByte(itemLevel);          // nLevel
@@ -980,7 +980,7 @@ public class PacketCreator {
     /**
      * 官方 loader 在频道连接下发 SET_FIELD 之前的两个握手包（抓包实测）：
      * 0x48 payload = 04 01 00 00；0x208 payload = 00。
-     * 缺失时 WingsMS 适配器会在收到 SET_FIELD 后发 0x26 查询并卡死。
+     * 缺失时 某国内极具影响力的天花板私服 适配器会在收到 SET_FIELD 后发 0x26 查询并卡死。
      */
     public static Packet getWingsAdapterMessage() {
         final OutPacket p = OutPacket.create(SendOpcode.SERVERMESSAGE);
@@ -998,7 +998,7 @@ public class PacketCreator {
     }
 
     /**
-     * WingsMS：官方每次发送 SET_FIELD（登录 7724B / 换图 33B）之后，都会紧跟这 4 个适配器字段握手包。
+     * 某国内极具影响力的天花板私服：官方每次发送 SET_FIELD（登录 7724B / 换图 33B）之后，都会紧跟这 4 个适配器字段握手包。
      * 抓包实测（offcap_town / offcap_relogin / offcap_warp 三个会话）：前 4 字节为固定常量，
      * 仅尾部拼当前角色 cid；缺包时客户端在换图后发 0x26 诊断并闪退 error 38。
      */
@@ -1037,7 +1037,7 @@ public class PacketCreator {
 
     public static Packet getCharInfo(Character chr) {
         final OutPacket p = OutPacket.create(SendOpcode.SET_FIELD);
-        // WingsMS v92 客户端：SET_FIELD 头部与 Vertisy v92 一致（官方抓包确认）
+        // 某国内极具影响力的天花板私服 v92 客户端：SET_FIELD 头部与 Vertisy v92 一致（官方抓包确认）
         p.writeShort(0); // decode opt
         p.writeInt(chr.getClient().getChannel() - 1); // 客户端频道号为 0-based
         p.writeInt(0);
@@ -1105,11 +1105,11 @@ public class PacketCreator {
                         p.writeShort(statupdate.getRight().shortValue());
                     }
                 } else if (isWingsIntStat(statupdate.getLeft())) {
-                    // WingsMS v92：HP/MAXHP/MP/MAXMP/FAME 在 STAT_CHANGED 中为 int
+                    // 某国内极具影响力的天花板私服 v92：HP/MAXHP/MP/MAXMP/FAME 在 STAT_CHANGED 中为 int
                     //（官方 0x20 抓包：01 00 14 00 00 | d9 09 00 00 | 63 06 00 00 | 00）
                     p.writeInt(statupdate.getRight().intValue());
                 } else if (statupdate.getLeft() == Stat.EXP) {
-                    // WingsMS v92：STAT_CHANGED 中的经验为 long（官方 0x20 抓包：
+                    // 某国内极具影响力的天花板私服 v92：STAT_CHANGED 中的经验为 long（官方 0x20 抓包：
                     // 00 | 00 00 01 00 | bf bb 01 00 00 00 00 00 | 00），写成 int 会让客户端读到结尾报 error 38
                     p.writeLong(statupdate.getRight().longValue());
                 } else if (statupdate.getLeft().getValue() < 0xFFFF) {
@@ -1119,12 +1119,12 @@ public class PacketCreator {
                 }
             }
         }
-        // WingsMS v92：STAT_CHANGED 处理完所有属性后固定还有 1 字节 0，缺失会报 error 38
+        // 某国内极具影响力的天花板私服 v92：STAT_CHANGED 处理完所有属性后固定还有 1 字节 0，缺失会报 error 38
         p.writeByte(0);
         return p;
     }
 
-    /** WingsMS v92 客户端在 STAT_CHANGED 中以 int 读取的属性（与 addCharStats 保持一致） */
+    /** 某国内极具影响力的天花板私服 v92 客户端在 STAT_CHANGED 中以 int 读取的属性（与 addCharStats 保持一致） */
     private static boolean isWingsIntStat(Stat stat) {
         return stat == Stat.HP || stat == Stat.MAXHP || stat == Stat.MP
                 || stat == Stat.MAXMP || stat == Stat.FAME;
@@ -1144,7 +1144,7 @@ public class PacketCreator {
 
     public static Packet getWarpToMap(MapleMap to, int spawnPoint, Character chr) {
         final OutPacket p = OutPacket.create(SendOpcode.SET_FIELD);
-        // WingsMS v92 客户端：SET_FIELD 头部与 Vertisy v92 一致（官方抓包确认）
+        // 某国内极具影响力的天花板私服 v92 客户端：SET_FIELD 头部与 Vertisy v92 一致（官方抓包确认）
         p.writeShort(0); // decode opt
         p.writeInt(chr.getClient().getChannel() - 1); // 客户端频道号为 0-based
         p.writeInt(0);
@@ -1158,11 +1158,11 @@ public class PacketCreator {
         p.writeBool(chr.isChasing());
         if (chr.isChasing()) {
             chr.setChasing(false);
-            // WingsMS v92：chasing 分支坐标为 int（改成 short 后包体短 4 字节，客户端读 time 越界 → error 38）
+            // 某国内极具影响力的天花板私服 v92：chasing 分支坐标为 int（改成 short 后包体短 4 字节，客户端读 time 越界 → error 38）
             p.writeInt(chr.getPosition().x);
             p.writeInt(chr.getPosition().y);
         }
-        // WingsMS v92 官方换图包（33B）：HP 之后、time 之前还有 3 字节（chasing 1B + 2B 0），
+        // 某国内极具影响力的天花板私服 v92 官方换图包（33B）：HP 之后、time 之前还有 3 字节（chasing 1B + 2B 0），
         // 少写这 2 字节客户端会报 error 38（已到文件结尾）
         p.writeShort(0);
         p.writeLong(getTime(Server.getInstance().getCurrentTime()));
@@ -1182,7 +1182,7 @@ public class PacketCreator {
         p.writeByte(spawnPoint);
         p.writeShort(chr.getHp());
         p.writeBool(true);
-        // WingsMS v92：chasing 分支坐标为 int（short 会让客户端读 time 越界，换图报 error 38）
+        // 某国内极具影响力的天花板私服 v92：chasing 分支坐标为 int（short 会让客户端读 time 越界，换图报 error 38）
         p.writeInt(spawnPosition.x);    // spawn position placement thanks to Arnah (Vertisy)
         p.writeInt(spawnPosition.y);
         // 同官方换图包：time 之前补 2 字节 0
@@ -1652,7 +1652,7 @@ public class PacketCreator {
 
         p.writeByte(life.getTeam());
         p.writeInt(0); // getItemEffect
-        // WingsMS v92：官方 SPAWN_MONSTER / SPAWN_MONSTER_CONTROL 尾部还有一个 int 0
+        // 某国内极具影响力的天花板私服 v92：官方 SPAWN_MONSTER / SPAWN_MONSTER_CONTROL 尾部还有一个 int 0
         //（官方 0x114=44B、0x116=45B，逐字节对齐后确认本实现少这最后 4 字节，
         // 缺少时客户端进有怪地图直接报 error 38“已到文件结尾”）
         p.writeInt(0);
@@ -1785,11 +1785,11 @@ public class PacketCreator {
      */
     public static Packet getShowExpGain(int gain, int equip, int party, boolean inChat, boolean white) {
         final OutPacket p = OutPacket.create(SendOpcode.SHOW_STATUS_INFO);
-        p.writeByte(3); // 3 = exp, 4 = fame, 5 = mesos, 6 = guildpoints
+        p.writeByte(3); // 某国内极具影响力的天花板私服 v92：3=经验, 5=人气, 6=金币, 7=公会点数
         p.writeBool(white);
         p.writeInt(gain);
         p.writeBool(inChat);
-        // WingsMS v92：奖励经验/结婚奖励经验为 long（官方 0x28 为 42 字节，北斗原为 34 字节，
+        // 某国内极具影响力的天花板私服 v92：奖励经验/结婚奖励经验为 long（官方 0x28 为 42 字节，北斗原为 34 字节，
         // 少这 8 字节客户端读越界，怪物死亡弹经验时闪退 error 38）
         p.writeLong(0); // bonus event exp
         p.writeByte(0); // third monster kill event
@@ -1815,7 +1815,7 @@ public class PacketCreator {
      */
     public static Packet getShowFameGain(int gain) {
         final OutPacket p = OutPacket.create(SendOpcode.SHOW_STATUS_INFO);
-        p.writeByte(4);
+        p.writeByte(5); // 某国内极具影响力的天花板私服 v92：5 = 人气
         p.writeInt(gain);
         return p;
     }
@@ -1843,7 +1843,7 @@ public class PacketCreator {
             p.writeByte(0);
             p.writeShort(1); //v83
         } else {
-            p.writeByte(5);
+            p.writeByte(6); // 某国内极具影响力的天花板私服 v92：6 = 金币（原来误用 5，会显示成“人气度”）
         }
         p.writeInt(gain);
         p.writeShort(0);
@@ -1936,7 +1936,7 @@ public class PacketCreator {
         p.writeInt(drop.getObjectId());
         p.writeBool(drop.getMeso() > 0); // 1 mesos, 0 item, 2 and above all item meso bag,
         p.writeInt(drop.getItemId()); // drop object ID
-        // WingsMS v92 格式（以 Vertisy v92 DropPool 为准）：owner 字段按掉落归属类型区分，
+        // 某国内极具影响力的天花板私服 v92 格式（以 Vertisy v92 DropPool 为准）：owner 字段按掉落归属类型区分，
         // 末尾比 v83 多 1 字节 0；少写会导致客户端解析掉落包时 error 38（已到文件结尾）
         p.writeInt(dropType > 0 ? drop.getClientsideOwnerId() : drop.getOwnerId());
         p.writeByte(dropType); // 0 = timeout for non-owner, 1 = timeout for non-owner's party, 2 = FFA, 3 = explosive/FFA
@@ -1955,91 +1955,32 @@ public class PacketCreator {
         return p;
     }
 
+    // 某国内极具影响力的天花板私服 v92 客户端 SPAWN_PLAYER 的远程 buff 固定段（128 字节），
+    // 逐字节取自官方服务器抓包（offcap_town 0xB1）。不能按 Vertisy 的 v92 布局
+    // 自行拼装：官方在 4 个 int 的 buffmask 之后还有 2 字节，且骑宠技能引用为
+    // 0xFFFFFFFF；若这里写 0，客户端会把 0 当成技能/骑宠 ID 查表，
+    // 之后在角色更新逻辑中读空指针直接崩溃（无弹窗）。
+    private static final byte[] V92_FOREIGN_BUFFS = {
+            (byte) 0x00, (byte) 0x00, (byte) 0xF8, (byte) 0x03, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00,
+            (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00,
+            (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00,
+            (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x12, (byte) 0xE4, (byte) 0x59, (byte) 0xAE, (byte) 0x00,
+            (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00,
+            (byte) 0x00, (byte) 0x00, (byte) 0x12, (byte) 0xE4, (byte) 0x59, (byte) 0xAE, (byte) 0x00, (byte) 0x00,
+            (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00,
+            (byte) 0x00, (byte) 0x12, (byte) 0xE4, (byte) 0x59, (byte) 0xAE, (byte) 0x00, (byte) 0x00, (byte) 0x00,
+            (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00,
+            (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00,
+            (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x12, (byte) 0xE4, (byte) 0x59,
+            (byte) 0xAE, (byte) 0x00, (byte) 0x12, (byte) 0xE4, (byte) 0x59, (byte) 0xAE, (byte) 0x00, (byte) 0x00,
+            (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00,
+            (byte) 0x00, (byte) 0x12, (byte) 0xE4, (byte) 0x59, (byte) 0xAE, (byte) 0x00, (byte) 0x00, (byte) 0x00,
+            (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00,
+            (byte) 0x00, (byte) 0x00, (byte) 0x12, (byte) 0xE4, (byte) 0x59, (byte) 0xAE, (byte) 0x00, (byte) 0x00
+    };
+
     private static void writeForeignBuffs(OutPacket p, Character chr) {
-        p.writeInt(0);
-        p.writeShort(0); //v83
-        p.writeByte(0xFC);
-        p.writeByte(1);
-        if (chr.getBuffedValue(BuffStat.MORPH) != null) {
-            p.writeInt(2);
-        } else {
-            p.writeInt(0);
-        }
-        long buffmask = 0;
-        Integer buffvalue = null;
-        if ((chr.getBuffedValue(BuffStat.DARKSIGHT) != null || chr.getBuffedValue(BuffStat.WIND_WALK) != null) && !chr.isHidden()) {
-            buffmask |= BuffStat.DARKSIGHT.getValue();
-        }
-        if (chr.getBuffedValue(BuffStat.COMBO) != null) {
-            buffmask |= BuffStat.COMBO.getValue();
-            buffvalue = Integer.valueOf(chr.getBuffedValue(BuffStat.COMBO));
-        }
-        if (chr.getBuffedValue(BuffStat.SHADOWPARTNER) != null) {
-            buffmask |= BuffStat.SHADOWPARTNER.getValue();
-        }
-        if (chr.getBuffedValue(BuffStat.SOULARROW) != null) {
-            buffmask |= BuffStat.SOULARROW.getValue();
-        }
-        if (chr.getBuffedValue(BuffStat.MORPH) != null) {
-            buffvalue = Integer.valueOf(chr.getBuffedValue(BuffStat.MORPH));
-        }
-        p.writeInt((int) ((buffmask >> 32) & 0xffffffffL));
-        if (buffvalue != null) {
-            if (chr.getBuffedValue(BuffStat.MORPH) != null) { //TEST
-                p.writeShort(buffvalue);
-            } else {
-                p.writeByte(buffvalue.byteValue());
-            }
-        }
-        p.writeInt((int) (buffmask & 0xffffffffL));
-
-        // Energy Charge
-        p.writeInt(chr.getEnergyBar() == 15000 ? 1 : 0);
-        p.writeShort(0);
-        p.skip(4);
-
-        boolean dashBuff = chr.getBuffedValue(BuffStat.DASH) != null;
-        // Dash Speed
-        p.writeInt(dashBuff ? 1 << 24 : 0);
-        p.skip(11);
-        p.writeShort(0);
-        // Dash Jump
-        p.skip(9);
-        p.writeInt(dashBuff ? 1 << 24 : 0);
-        p.writeShort(0);
-        p.writeByte(0);
-
-        // Monster Riding
-        Integer bv = chr.getBuffedValue(BuffStat.MONSTER_RIDING);
-        if (bv != null) {
-            Mount mount = chr.getMapleMount();
-            if (mount != null) {
-                p.writeInt(mount.getItemId());
-                p.writeInt(mount.getSkillId());
-            } else {
-                p.writeLong(0);
-            }
-        } else {
-            p.writeLong(0);
-        }
-
-        int CHAR_MAGIC_SPAWN = Randomizer.nextInt();    // skill references found thanks to Rien dev team
-        p.writeInt(CHAR_MAGIC_SPAWN);
-        // Speed Infusion
-        p.skip(8);
-        p.writeInt(CHAR_MAGIC_SPAWN);
-        p.writeByte(0);
-        p.writeInt(CHAR_MAGIC_SPAWN);
-        p.writeShort(0);
-        // Homing Beacon
-        p.skip(9);
-        p.writeInt(CHAR_MAGIC_SPAWN);
-        p.writeInt(0);
-        // Zombify
-        p.skip(9);
-        p.writeInt(CHAR_MAGIC_SPAWN);
-        p.writeShort(0);
-        p.writeShort(0);
+        p.writeBytes(V92_FOREIGN_BUFFS);
     }
 
     /**
@@ -2084,8 +2025,14 @@ public class PacketCreator {
                 }*/
 
         addCharLook(p, chr, false);
+        // 某国内极具影响力的天花板私服 v92 官方抓包：角色外观之后依次是 driverID、passengerID、
+        // 巧克力数量、道具特效、completedSet、椅子。v83 少写了 driver/passenger/
+        // completedSet 三个 int，会让客户端此后所有字段整体错位。
+        p.writeInt(0); // m_dwDriverID
+        p.writeInt(0); // m_dwPassengerID
         p.writeInt(chr.getInventory(InventoryType.CASH).countById(ItemId.HEART_SHAPED_CHOCOLATE));
         p.writeInt(chr.getItemEffect());
+        p.writeInt(0); // m_nCompletedSetItemID
         p.writeInt(ItemConstants.getInventoryType(chr.getChair()) == InventoryType.SETUP ? chr.getChair() : 0);
 
         if (enteringField) {
@@ -2145,9 +2092,11 @@ public class PacketCreator {
         addRingLook(p, chr, true);  // crush
         addRingLook(p, chr, false); // friendship
         addMarriageRingLook(target, p, chr);
-        encodeNewYearCardInfo(p, chr);  // new year seems to crash sometimes...
-        p.writeByte(0);
-        p.writeByte(0);
+        // 某国内极具影响力的天花板私服 v92 官方抓包：戒指之后是 2 个 byte 标志，然后一个 int（m_nPhase），
+        // 最后才是 team。v83 缺少 m_nPhase，客户端会越过封包末尾读取导致 error 38。
+        p.writeByte(0); // 特效标志（LoadDarkForce/Swallow 等）
+        p.writeByte(0); // 新年卡标志（0=无记录）
+        p.writeInt(0); // m_nPhase
         p.writeByte(chr.getTeam());//only needed in specific fields
         return p;
     }
@@ -2386,8 +2335,8 @@ public class PacketCreator {
 
     public static Packet movePlayer(int chrId, InPacket movementPacket, long movementDataLength) {
         OutPacket p = OutPacket.create(SendOpcode.MOVE_PLAYER);
+        // v92 客户端 S2C MOVE_PLAYER = cid + MovePath，没有 v83 的额外 int(0)
         p.writeInt(chrId);
-        p.writeInt(0);
         rebroadcastMovementList(p, movementPacket, movementDataLength);
         return p;
     }
@@ -2492,11 +2441,13 @@ public class PacketCreator {
             List<Integer> onedList = damage.get(oned);
             if (onedList != null) {
                 p.writeInt(oned);
-                p.writeByte(0x0);
+                // v92：mob oid 后为 0xFF（v83 为 0x00），每条伤害前多一个 crit 布尔值
+                p.writeByte(0xFF);
                 if (skill == 4211006) {
                     p.writeByte(onedList.size());
                 }
                 for (Integer eachd : onedList) {
+                    p.writeBool(false);
                     p.writeInt(eachd);
                 }
             }
@@ -2514,29 +2465,25 @@ public class PacketCreator {
         return p;
     }
 
-    // someone thought it was a good idea to handle floating point representation through packets ROFL
-    private static int doubleToShortBits(double d) {
-        return (int) (Double.doubleToLongBits(d) >> 48);
-    }
-
     public static Packet getNPCShop(Client c, int sid, List<ShopItem> items) {
         ItemInformationProvider ii = ItemInformationProvider.getInstance();
         final OutPacket p = OutPacket.create(SendOpcode.OPEN_NPC_SHOP);
         p.writeInt(sid);
         p.writeShort(items.size()); // item count
         for (ShopItem item : items) {
+            // v92 商品结构：itemId / price / 折扣率 / 代币道具 / 代币价格 / 使用期限 / 等级限制 / 数量 / 可购买数
             p.writeInt(item.getItemId());
             p.writeInt(item.getPrice());
-            p.writeInt(item.getPrice() == 0 ? item.getPitch() : 0); //Perfect Pitch
-            p.writeInt(0); //Can be used x minutes after purchase
-            p.writeInt(0); //Hmm
+            p.writeByte(0); // discountRate
+            p.writeInt(0); // tokenItemID
+            p.writeInt(0); // tokenPrice
+            p.writeInt(0); // itemPeriod
+            p.writeInt(0); // levelLimited
             if (!ItemConstants.isRechargeable(item.getItemId())) {
-                p.writeShort(1); // stacksize o.o
+                p.writeShort(1); // stacksize
                 p.writeShort(item.getBuyable());
             } else {
-                p.writeShort(0);
-                p.writeInt(0);
-                p.writeShort(doubleToShortBits(ii.getUnitPrice(item.getItemId())));
+                p.writeLong(Double.doubleToLongBits(ii.getUnitPrice(item.getItemId()))); // unitPrice 为 8 字节 double
                 p.writeShort(ii.getSlotMax(c, item.getItemId()));
             }
         }
@@ -2699,7 +2646,7 @@ public class PacketCreator {
         OutPacket p = OutPacket.create(SendOpcode.REMOVE_ITEM_FROM_MAP);
         p.writeByte(animation); // expire
         p.writeInt(objId);
-        // WingsMS v92（Vertisy v92 DropPool）：2=拾取/3=被怪拾取/5=宠物拾取 才带 cid；
+        // 某国内极具影响力的天花板私服 v92（Vertisy v92 DropPool）：2=拾取/3=被怪拾取/5=宠物拾取 才带 cid；
         // 4=爆炸只带 short0；5 再补 int slot。按 v83 写 byte slot 会少 3 字节导致 error 38
         if (animation == 2 || animation == 3 || animation == 5) {
             p.writeInt(chrId);
@@ -3319,6 +3266,8 @@ public class PacketCreator {
         p.writeByte(1);
         addCharLook(p, chr, false);
         p.writeString(chr.getName());
+        // v92 迷你房间头像在名字后还需写 2 字节职业 id
+        p.writeShort(chr.getJob().getId());
         return p;
     }
 
@@ -3432,10 +3381,13 @@ public class PacketCreator {
             p.writeByte(0);
             addCharLook(p, trade.getPartner().getChr(), false);
             p.writeString(trade.getPartner().getChr().getName());
+            // v92 迷你房间头像：名字后 2 字节职业 id
+            p.writeShort(trade.getPartner().getChr().getJob().getId());
         }
         p.writeByte(number);
         addCharLook(p, c.getPlayer(), false);
         p.writeString(c.getPlayer().getName());
+        p.writeShort(c.getPlayer().getJob().getId());
         p.writeByte(0xFF);
         return p;
     }
@@ -3898,6 +3850,7 @@ public class PacketCreator {
                 DoorObject mdo = door.getAreaDoor();
                 p.writeInt(mdo.getTo().getId());
                 p.writeInt(mdo.getFrom().getId());
+                p.writeInt(0); // nSkillID
                 p.writeInt(mdo.getPosition().x);
                 p.writeInt(mdo.getPosition().y);
             } else {
@@ -3905,10 +3858,12 @@ public class PacketCreator {
                 p.writeInt(MapId.NONE);
                 p.writeInt(0);
                 p.writeInt(0);
+                p.writeInt(0);
             }
         } else {
             p.writeInt(MapId.NONE);
             p.writeInt(MapId.NONE);
+            p.writeInt(0);
             p.writeInt(0);
             p.writeInt(0);
         }
@@ -3920,6 +3875,8 @@ public class PacketCreator {
         p.writeByte(4);
         p.writeInt(from.getParty().getId());
         p.writeString(from.getName());
+        p.writeInt(from.getLevel());
+        p.writeInt(from.getJob().getId());
         p.writeByte(0);
         return p;
     }
@@ -3929,6 +3886,8 @@ public class PacketCreator {
         p.writeByte(4);
         p.writeInt(from.getParty().getId());
         p.writeString("PS: " + from.getName());
+        p.writeInt(from.getLevel());
+        p.writeInt(from.getJob().getId());
         p.writeByte(0);
         return p;
     }
@@ -4009,11 +3968,13 @@ public class PacketCreator {
                         DoorObject mdo = door.getTownDoor();
                         p.writeInt(mdo.getTown().getId());
                         p.writeInt(mdo.getArea().getId());
+                        p.writeInt(0); // nSkillID
                         p.writeInt(mdo.getPosition().x);
                         p.writeInt(mdo.getPosition().y);
                     } else {
                         p.writeInt(MapId.NONE);
                         p.writeInt(MapId.NONE);
+                        p.writeInt(0);
                         p.writeInt(0);
                         p.writeInt(0);
                     }
@@ -4022,10 +3983,12 @@ public class PacketCreator {
                     p.writeInt(MapId.NONE);
                     p.writeInt(0);
                     p.writeInt(0);
+                    p.writeInt(0);
                 }
             } else {
                 p.writeInt(MapId.NONE);
                 p.writeInt(MapId.NONE);
+                p.writeInt(0);
                 p.writeInt(0);
                 p.writeInt(0);
             }
@@ -4701,7 +4664,7 @@ public class PacketCreator {
     }
 
     public static Packet showForcedEquip(int team) {
-        // WingsMS v92：FORCED_MAP_EQUIP(0x85=133) opcode 本身正确，但空包体（team=-1）会让客户端
+        // 某国内极具影响力的天花板私服 v92：FORCED_MAP_EQUIP(0x85=133) opcode 本身正确，但空包体（team=-1）会让客户端
         // 解析越界——换图到强制装备图（如训练营 map1，fieldType=82）后客户端发 0x26 适配器诊断并闪退 error 38。
         // 官方抓包从未发送此包；与 lockUI/disableUI/environmentChange 同样暂时不发送
         // （仅损失强制装备外观，训练营实际道具由任务脚本发放，不受影响）。
@@ -5856,7 +5819,7 @@ public class PacketCreator {
 
     public static Packet showCash(Character mc) {
         final OutPacket p = OutPacket.create(SendOpcode.QUERY_CASH_RESULT);
-        // WingsMS 客户端按顺序解析 3 个 int：投票点券、金币、赞助点券，
+        // 某国内极具影响力的天花板私服 客户端按顺序解析 3 个 int：投票点券、金币、赞助点券，
         // 分别对应购买时 useNX 的 1/2/4。金币取角色身上携带的 meso。
         p.writeInt(mc.getCashShop().getCash(CashShop.MAPLE_POINT));  // 投票点券
         p.writeInt(mc.getMeso());                                    // 金币
@@ -6167,7 +6130,7 @@ public class PacketCreator {
 
     public static Packet getGPMessage(int gpChange) {
         OutPacket p = OutPacket.create(SendOpcode.SHOW_STATUS_INFO);
-        p.writeByte(6);
+        p.writeByte(7); // 某国内极具影响力的天花板私服 v92：7 = 公会点数
         p.writeInt(gpChange);
         return p;
     }

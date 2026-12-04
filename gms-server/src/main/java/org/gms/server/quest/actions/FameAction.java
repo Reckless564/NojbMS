@@ -26,7 +26,6 @@ import org.gms.provider.Data;
 import org.gms.provider.DataTool;
 import org.gms.server.quest.Quest;
 import org.gms.server.quest.QuestActionType;
-import org.gms.util.I18nUtil;
 
 /**
  * @author Tyler (Twdtwd)
@@ -48,13 +47,7 @@ public class FameAction extends AbstractQuestAction {
 
     @Override
     public void run(Character chr, Integer extSelection) {
-        int before = chr.getFame();
+        // gainFame 内部会发送客户端原生人气状态行（“人气度增加了/减少了 (±N)”）
         chr.gainFame(fame);
-        int delta = chr.getFame() - before;
-        if (delta > 0) {
-            chr.dropMessage(6, I18nUtil.getMessage("Quest.reward.fame", delta));
-        } else if (delta < 0) {
-            chr.dropMessage(6, I18nUtil.getMessage("Quest.take.fame", -delta));
-        }
     }
 } 

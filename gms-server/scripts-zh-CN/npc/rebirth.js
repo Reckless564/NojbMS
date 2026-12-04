@@ -50,10 +50,10 @@ function action(mode, type, selection) {
         cm.sendSimple("你今天想让我做什么呢：\r\n\r\n#L0##b我想转生！#l\r\n#L1##b现在什么都不想做...#k#l");
     } else if (status === 2) {
         if (selection === 0) {
-            if (cm.getChar().getLevel() === cm.getChar().getMaxClassLevel()) {
+            if (cm.getChar().getLevel() >= 120) {
                 cm.sendSimple("我明白了... 你想选择哪条路？\r\n\r\n#L0##b探险家（初心者）#l\r\n#L1##b皇家骑士团（贵族）#l\r\n#L2##b阿兰（传说）#l");
             } else {
-                cm.sendOk("看起来你的冒险之旅还没有结束……当你达到等级 " + cm.getChar().getMaxClassLevel() +"时再回来吧。");
+                cm.sendOk("看起来你的冒险之旅还没有结束……当你达到等级 120 时再回来吧。");
                 cm.dispose();
             }
         } else if (selection === 1) {
@@ -65,11 +65,11 @@ function action(mode, type, selection) {
         // makes this very easy :-)
         jobId = selection * 1000;
 
-        var job = "";
-        if (selection === 0) job = "Beginner";
-        else if (selection === 1) job = "Noblesse";
-        else if (selection === 2) job = "Legend";
-        cm.sendYesNo("你确定要转职成为一个" + 职业 + "吗？");
+        var jobName = "";
+        if (selection === 0) jobName = "初心者";
+        else if (selection === 1) jobName = "贵族";
+        else if (selection === 2) jobName = "传说";
+        cm.sendYesNo("你确定要转职成为一个" + jobName + "吗？");
     }
     else if (status === 4 && type === 1) {
         cm.getChar().executeRebornAsId(jobId);

@@ -50,6 +50,7 @@ function action(mode, type, selection) {
 		text += "#L71#超级传送#l \t #L4#爆率一览#l \t #L2#在线奖励#l\r\n";
         text += "#L0#新人福利#l \t #L1#每日签到#l  \t #L72#转世重生#l\r\n";
 		text += "#L5#野外BOSS刷新#l \t #L73#任务道具商店#l \t #L74#整容美发#l\r\n";
+		text += "#L75#43级枫叶武器#l \t #L76#维泽特帽子#l\r\n";
 		// text += "#L999#测试脚本>>>未上线#l \t \r\n";
         if (cm.getPlayer().isGM()) {
             text += "\r\n\r\n";
@@ -110,6 +111,12 @@ function doSelect(selection) {
             break;
         case 74:
             openNpc("Salon");
+            break;
+        case 75:
+            openNpc("枫叶武器");
+            break;
+        case 76:
+            openNpc("维泽特帽子");
             break;
         // GM功能
         case 61:

@@ -10,7 +10,7 @@ var newFaces = [];
 // 每页展示的外观数量（客户端头像选择框一次可正常显示的数量）
 var PAGE_SIZE = 100;
 
-// 数据来源：WingsMS v92 客户端 Character.wz/Hair、Character.wz/Face。
+// 数据来源：某国内极具影响力的天花板私服 v92 客户端 Character.wz/Hair、Character.wz/Face。
 // 仅收录 String.wz/Eqp.img 中存在名称的发型/脸型 ID：客户端没有名称的外观无法正常渲染，会报错或导致异常。
 // 发型 ID = base + 颜色（0-9），脸型 ID = base + 颜色（0/100/.../800）。
 var hairColors = {

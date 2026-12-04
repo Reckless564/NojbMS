@@ -52,12 +52,12 @@ public final class LoginPasswordHandler implements PacketHandler {
             return;
         }
 
-        // WingsMS 客户端的登录包在账号字符串前额外有 4 字节前缀（每次会话不同），
+        // 某国内极具影响力的天花板私服 客户端的登录包在账号字符串前额外有 4 字节前缀（每次会话不同），
         // 原生 v92 包没有。用首个 u16 是否是合理账号长度来自适应区分。
         int start = p.getPosition();
         short firstLen = p.readShort();
         if (firstLen < 0 || firstLen > 20) {
-            p.seek(start + 4);  // 跳过 WingsMS 前缀
+            p.seek(start + 4);  // 跳过 某国内极具影响力的天花板私服 前缀
             c.setWingsPacketPrefix(true);  // 后续包统一跳过该前缀
         } else {
             p.seek(start);
@@ -72,7 +72,7 @@ public final class LoginPasswordHandler implements PacketHandler {
         int hostHash = remoteHost.hashCode();
         byte[] hwidNibbles = new byte[]{(byte) (hostHash >>> 24), (byte) (hostHash >>> 16), (byte) (hostHash >>> 8), (byte) hostHash};
         Hwid hwid = new Hwid(HexTool.toCompactHexString(hwidNibbles));
-        // WingsMS 客户端实测会把密码编码成带前导 '/'（如 test -> /test），
+        // 某国内极具影响力的天花板私服 客户端实测会把密码编码成带前导 '/'（如 test -> /test），
         // 登录、自动注册和 bcrypt 迁移统一使用去掉前导 '/' 后的密码。
         String authPwd = pwd;
         if (pwd.startsWith("/") && pwd.length() > 1) {

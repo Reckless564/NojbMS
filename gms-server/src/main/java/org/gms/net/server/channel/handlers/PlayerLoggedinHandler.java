@@ -114,7 +114,7 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
         final Server server = Server.getInstance();
         final int cidStart = p.getPosition();
         int cid = p.readInt(); // TODO: investigate if this is the "client id" supplied in PacketCreator#getServerIP()
-        // WingsMS 客户端在频道连接的首包同样带 4 字节前缀，自适应跳过
+        // 某国内极具影响力的天花板私服 客户端在频道连接的首包同样带 4 字节前缀，自适应跳过
         if (!server.hasCharacteridInTransition(cid) && p.available() >= 4) {
             p.seek(cidStart + 4);
             c.setWingsPacketPrefix(true);
@@ -277,7 +277,7 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
             c.sendPacket(PacketCreator.getWingsAdapterMessage());
             c.sendPacket(PacketCreator.getWingsChannelHello());
             c.sendPacket(PacketCreator.getCharInfo(player));    //这里发送登录成功封包
-            // WingsMS 客户端不发 0xCF 换图完成包，登录进图后主动清除换图标志，否则后续传送门会被拒绝
+            // 某国内极具影响力的天花板私服 客户端不发 0xCF 换图完成包，登录进图后主动清除换图标志，否则后续传送门会被拒绝
             player.setMapTransitionComplete();
             if (player.isHidden()) {
                 if (!GameConfig.getServerBoolean("use_auto_hide_gm")) {
@@ -288,7 +288,7 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
                     player.toggleHide(true);    //设置GM角色隐身
                 }
             }
-            // WingsMS v92 官方登录序列：KEYMAP(0x185) -> MACRO(0x8B) -> QUICKSLOT(0xAD)
+            // 某国内极具影响力的天花板私服 v92 官方登录序列：KEYMAP(0x185) -> MACRO(0x8B) -> QUICKSLOT(0xAD)
             player.sendKeymap();
             player.sendMacros();
             player.sendQuickmap();
@@ -300,7 +300,7 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
             KeyBinding autompPot = player.getKeymap().get(92);
             player.sendPacket(PacketCreator.sendAutoMpPot(autompPot != null ? autompPot.getAction() : 0));
 
-            // WingsMS：官方每次 SET_FIELD 后紧跟 0x112/0x206/0x206/0x207 适配器字段握手（登录与换图路径一致）
+            // 某国内极具影响力的天花板私服：官方每次 SET_FIELD 后紧跟 0x112/0x206/0x206/0x207 适配器字段握手（登录与换图路径一致）
             PacketCreator.sendWingsFieldHandshake(player);
 
             player.getMap().addPlayer(player);

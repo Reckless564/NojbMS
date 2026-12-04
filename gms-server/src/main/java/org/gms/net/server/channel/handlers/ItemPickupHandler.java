@@ -46,7 +46,7 @@ public final class ItemPickupHandler extends AbstractPacketHandler {
         Point clientPos;
         int oid;
         if (p.available() >= 17) {
-            // WingsMS v92（Vertisy v92）：byte + int timestamp + pos + int oid + int 保留
+            // 某国内极具影响力的天花板私服 v92（Vertisy v92）：byte + int timestamp + pos + int oid + int 保留
             p.readByte();
             p.readInt(); //Timestamp
             clientPos = p.readPos(); //cpos
