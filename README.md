@@ -1,12 +1,14 @@
 本仓库 fork 自 [BeiDouMS/BeiDou-Server](https://github.com/BeiDouMS/BeiDou-Server)，现更名为 NojbMS 继续维护。原项目基于 [Cosmic](https://github.com/P0nk/Cosmic) 的汉化与优化（向上追溯为 HeavenMS/OdinMS），按 AGPL-3.0 要求，原项目版权声明与授权协议全部保留。
 
 # 名称由来
-NojbMS 来源于 WingsMS 的家族【今天不加班】，名称取自「No jia ban MapleStory」，即「不加班冒险岛」。
+NojbMS 来源于某国内极具影响力的天花板私服的家族【今天不加班】，名称取自「No jia ban MapleStory」，即「不加班冒险岛」。
 
 ![NojbMS 名称由来](docs/images/nojb-origin.png)
 
 # 项目简介
-NojbMS 是一个冒险岛（MapleStory v92，GMS 协议）私服服务端，包含 Java Spring Boot + Netty 服务端（gms-server）与 Vue 3 管理后台（gms-ui）。
+NojbMS 是专为 **某国内极具影响力的天花板私服** 客户端打造的私服服务端（MapleStory v92，GMS 协议），包含 Java Spring Boot + Netty 服务端（gms-server）与 Vue 3 管理后台（gms-ui）。
+
+项目目标：**不修改客户端内任何 WZ 内容**，仅通过修复与优化服务端的协议实现、数据与脚本，使服务端与该客户端完美适配。
 
 # 开发进展
 开发进度与架构说明见 [CLAUDE.md](CLAUDE.md)。
@@ -94,7 +96,12 @@ Windows 下可直接双击仓库根目录的一键脚本：
 服务端脚本默认使用仓库同级 `runtime\` 下的 JDK21、Maven 和 MySQL；目录不存在时会回退到系统 `JAVA_HOME`、`mvn`，以及已在 3306 运行的本机 MySQL。客户端路径通过环境变量 `NOJBMS_CLIENT_EXE` 配置，未配置时一键启动只拉起服务端。
 
 # 客户端
-客户端与服务端配套使用，服务端构建产物为 `gms-server/target/NojbMS.jar`。
+配套客户端为 **某国内极具影响力的天花板私服**，服务端构建产物为 `gms-server/target/NojbMS.jar`。
+
+适配原则：
+- **不修改客户端 WZ 资源**（Character.wz、Map.wz、Skill.wz 等保持原版）；
+- 以该客户端的实际封包结构与解析行为为准，修复服务端收发协议、字段与数据；
+- 客户端可执行文件按原有 NojbMS 启动方式运行，所有适配均在服务端侧完成。
 
 # 致谢
 ## 服务端源码支持

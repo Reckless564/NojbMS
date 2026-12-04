@@ -18,7 +18,7 @@ NojbMS 是一个冒险岛（MapleStory v92，GMS 协议）私服服务端，基�
 - JDK 21、Maven、MySQL 8+（不支持 MySQL 8 以下）。
 - 默认连 `localhost:3306/nojbms`，账号 `root`，密码与 JWT 密钥通过环境变量 `DB_PASSWORD` / `JWT_SECRET` 提供（`application.yml` 中为 `${DB_PASSWORD:}` / `${JWT_SECRET:}`）。库不存在时启动会自动创建并跑 Flyway。
   - 注意：`ServerApplication.initDb` 在 Spring 就绪前用 SnakeYAML 解析 yml，已内置 `${NAME}` / `${NAME:default}` 占位符解析（系统属性 → 环境变量 → 默认值）；新增配置项若依赖占位符，必须走同一解析逻辑，否则建库阶段会拿字面量连库失败。
-  - 一键脚本 `scripts/start-server.ps1` 会为本地开发注入默认值；直接 `java -jar` 时必须自行设置，缺 `JWT_SECRET` 时服务可启动但管理后台登录失败。
+  - 一键脚本 `scripts/start-server.ps1` 会读取 `runtime\local.env`（不提交，`KEY=VALUE` 逐行）加载凭据，缺失 `DB_PASSWORD` / `JWT_SECRET` 时直接退出；直接 `java -jar` 时必须自行设置，`JWT_SECRET` 为空时服务可能启动但管理后台登录失败。
 - 构建：在仓库根或 `gms-server/` 执行 `mvn clean package`，产物 `gms-server/target/NojbMS.jar`（spring-boot repackage，主类 `org.gms.ServerApplication`）。
 - 运行：`java -jar NojbMS.jar`，或 `gms-server/launch.bat`/`launch.sh`（脚本期望同目录下有捆绑 JRE `jdk-21.0.11+10-jre`）。
 - 开发调试：IDE 直接运行 `org.gms.ServerApplication.main`，**Working directory 必须设为 `gms-server`**（否则相对路径找 wz/scripts/logs 会错）。
