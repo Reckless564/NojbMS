@@ -8,5 +8,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath 
 exit /b
 :run
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\build-server.ps1"
-echo.
-pause
+

@@ -766,7 +766,7 @@ public class Guild {
 
         Character sender = c.getPlayer();
         if (InviteCoordinator.createInvite(InviteType.GUILD, sender, sender.getGuildId(), mc.getId())) {
-            mc.sendPacket(GuildPackets.guildInvite(sender.getGuildId(), sender.getName()));
+            mc.sendPacket(GuildPackets.guildInvite(sender.getGuildId(), sender.getName(), sender.getLevel(), sender.getJob().getId()));
             return null;
         } else {
             return GuildResponse.MANAGING_INVITE;

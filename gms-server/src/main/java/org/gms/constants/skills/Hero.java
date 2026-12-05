@@ -35,4 +35,6 @@ public class Hero {
     public static final int ENRAGE = 1121010;
     public static final int HEROS_WILL = 1121011;
     public static final int BRANDISH = 1121008;
+    /** 轻舞飞扬-目标专精（葵花宝典状态下使轻舞飞扬变单体并 +10% 伤害） */
+    public static final int TARGET_SPECIALIZATION = 1121013;
 }

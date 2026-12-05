@@ -33,6 +33,7 @@ public class MonsterStatusEffect {
     private final Skill skill;
     private final MobSkill mobskill;
     private final boolean monsterSkill;
+    private long endTime;
 
     public MonsterStatusEffect(Map<MonsterStatus, Integer> stati, Skill skillId, MobSkill mobskill, boolean monsterSkill) {
         this.stati = new ConcurrentHashMap<>(stati);
@@ -63,5 +64,17 @@ public class MonsterStatusEffect {
 
     public MobSkill getMobSkill() {
         return mobskill;
+    }
+
+    /**
+     * 本效果在服务端的到期时间（毫秒）。用于在怪物刷新/控制权转移时向客户端补发剩余持续时间，
+     * 保证头顶状态动画持续到技能真正失效，而不是被刷怪包里的 -1 覆盖。
+     */
+    public long getEndTime() {
+        return endTime;
+    }
+
+    public void setEndTime(long endTime) {
+        this.endTime = endTime;
     }
 }

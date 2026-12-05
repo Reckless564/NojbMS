@@ -39,7 +39,9 @@ import org.gms.constants.skills.Aran;
 import org.gms.constants.skills.Buccaneer;
 import org.gms.constants.skills.NightLord;
 import org.gms.constants.skills.NightWalker;
+import org.gms.constants.skills.Ranger;
 import org.gms.constants.skills.Shadower;
+import org.gms.constants.skills.Sniper;
 import org.gms.constants.skills.ThunderBreaker;
 import org.gms.constants.skills.WindArcher;
 import org.gms.net.packet.InPacket;
@@ -48,14 +50,20 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.gms.server.ItemInformationProvider;
 import org.gms.server.StatEffect;
+import org.gms.server.life.Monster;
 import org.gms.util.PacketCreator;
 import org.gms.util.Randomizer;
+
+import java.awt.Point;
+import java.awt.Rectangle;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 
 public final class RangedAttackHandler extends AbstractDealDamageHandler {
     private static final Logger log = LoggerFactory.getLogger(RangedAttackHandler.class);
+    /** 玩家脚底点到怪物 bbox 的间隙不超过该值即视为贴身接触。 */
+    private static final int MELEE_CONTACT_RANGE = 45;
 
     @Override
     public void handlePacket(InPacket p, Client c) {
@@ -83,6 +91,13 @@ public final class RangedAttackHandler extends AbstractDealDamageHandler {
         if (MapId.isDojo(chr.getMap().getId()) && attack.numAttacked > 0) {
             chr.setDojoEnergy(chr.getDojoEnergy() + GameConfig.getServerInt("dojo_energy_atk"));
             c.sendPacket(PacketCreator.getEnergy("energy", chr.getDojoEnergy()));
+        }
+
+        // 弓/弩/拳套/手枪等远程武器职业：怪物贴身接触时无法使用远程攻击或远程技能，
+        // 只能改用近身攻击（客户端会改发 CloseRange 包）。
+        if (attack.numAttacked > 0 && isRangedAttackBlockedByAdjacentMonster(chr, attack)) {
+            c.sendPacket(PacketCreator.enableActions());
+            return;
         }
 
         if (attack.skill == Buccaneer.ENERGY_ORB || attack.skill == ThunderBreaker.SPARK || attack.skill == Shadower.TAUNT || attack.skill == NightLord.TAUNT) {
@@ -259,5 +274,48 @@ public final class RangedAttackHandler extends AbstractDealDamageHandler {
                 applyAttack(attack, chr, bulletCount);
             }
         }
+    }
+
+    /**
+     * 远程武器职业是否与本次攻击的怪物处于贴身接触状态。
+     * 以玩家脚底点为基准，横向/纵向到怪物 bbox 的间隙都不超过 {@link #MELEE_CONTACT_RANGE} 像素即视为接触。
+     */
+    private boolean isRangedAttackBlockedByAdjacentMonster(Character chr, AttackInfo attack) {
+        Item weapon = chr.getInventory(InventoryType.EQUIPPED).getItem((short) -11);
+        if (weapon == null) {
+            return false;
+        }
+        WeaponType type = ItemInformationProvider.getInstance().getWeaponType(weapon.getItemId());
+        if (type != WeaponType.BOW && type != WeaponType.CROSSBOW && type != WeaponType.CLAW && type != WeaponType.GUN) {
+            return false;
+        }
+        // 箭雨/箭雨·改这类范围技能的判定框从玩家脚底向前延伸，贴身刷怪属于正常用法，不应整段拦下
+        if (attack.skill == Ranger.ARROW_RAIN || attack.skill == Sniper.ARROW_ERUPTION || attack.skill == WindArcher.ARROW_RAIN) {
+            return false;
+        }
+        Point pos = chr.getPosition();
+        for (Integer oid : attack.allDamage.keySet()) {
+            Monster monster = chr.getMap().getMonsterByOid(oid);
+            if (monster == null) {
+                continue;
+            }
+            Rectangle bounds = getMonsterBounds(monster);
+            int dx = 0;
+            if (pos.x < bounds.x) {
+                dx = bounds.x - pos.x;
+            } else if (pos.x > bounds.x + bounds.width) {
+                dx = pos.x - (bounds.x + bounds.width);
+            }
+            int dy = 0;
+            if (pos.y < bounds.y) {
+                dy = bounds.y - pos.y;
+            } else if (pos.y > bounds.y + bounds.height) {
+                dy = pos.y - (bounds.y + bounds.height);
+            }
+            if (dx <= MELEE_CONTACT_RANGE && dy <= MELEE_CONTACT_RANGE) {
+                return true;
+            }
+        }
+        return false;
     }
 }

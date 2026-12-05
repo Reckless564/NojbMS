@@ -1206,7 +1206,8 @@ public class Alliance {
                     c.getPlayer().dropMessage(5, "The master of the guild that you offered an invitation is currently not online.");
                 } else {
                     if (InviteCoordinator.createInvite(InviteType.ALLIANCE, c.getPlayer(), allianceId, victim.getId())) {
-                        victim.sendPacket(GuildPackets.allianceInvite(allianceId, c.getPlayer()));
+                        Alliance alliance = Server.getInstance().getAlliance(allianceId);
+                        victim.sendPacket(GuildPackets.allianceInvite(allianceId, alliance != null ? alliance.getName() : ""));
                     } else {
                         c.getPlayer().dropMessage(5, "The master of the guild that you offered an invitation is currently managing another invite.");
                     }

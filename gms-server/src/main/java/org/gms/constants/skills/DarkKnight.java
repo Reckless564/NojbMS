@@ -35,4 +35,6 @@ public class DarkKnight {
     public static final int AURA_OF_BEHOLDER = 1320008;
     public static final int HEX_OF_BEHOLDER = 1320009;
     public static final int HEROS_WILL = 1321010;
+    // 恶龙附身(主动)：开关型技能，开启后抗拒治疗效果
+    public static final int BERSERK_ACTIVE = 1321011;
 }

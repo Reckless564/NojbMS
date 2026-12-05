@@ -45,8 +45,10 @@ import org.gms.util.PacketCreator;
 import org.gms.util.Pair;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
 
@@ -87,6 +89,8 @@ public final class CloseRangeDamageHandler extends AbstractDealDamageHandler {
             chr.setDojoEnergy(chr.getDojoEnergy() + GameConfig.getServerInt("dojo_energy_atk"));
             c.sendPacket(PacketCreator.getEnergy("energy", chr.getDojoEnergy()));
         }
+
+        applyTargetSpecialization(chr, attack);
 
         chr.getMap().broadcastMessage(chr, PacketCreator.closeRangeAttack(chr, attack.skill, attack.skilllevel, attack.stance, attack.numAttackedAndDamage, attack.allDamage, attack.speed, attack.direction, attack.display), false, true);
         int numFinisherOrbs = 0;
@@ -207,6 +211,58 @@ public final class CloseRangeDamageHandler extends AbstractDealDamageHandler {
         }
 
         applyAttack(attack, chr, attackCount);
+    }
+
+    /**
+     * 轻舞飞扬-目标专精（1121013）：学会该技能且葵花宝典(1121010)生效期间，
+     * 轻舞飞扬改为单体目标并提高 10% 伤害。
+     * 客户端已打补丁把目标数上限截断为 1，这里兜底处理未打补丁的客户端，并统一加伤。
+     */
+    private void applyTargetSpecialization(Character chr, AttackInfo attack) {
+        if (attack.skill != Hero.BRANDISH) {
+            return;
+        }
+        if (chr.getSkillLevel(Hero.TARGET_SPECIALIZATION) <= 0 || !chr.hasBuffFromSourceid(Hero.ENRAGE)) {
+            return;
+        }
+
+        if (attack.numAttacked > 1) {
+            Integer keepOid = null;
+            int bestDamage = -1;
+            for (Map.Entry<Integer, List<Integer>> entry : attack.allDamage.entrySet()) {
+                List<Integer> hits = entry.getValue();
+                int total = 0;
+                if (hits != null) {
+                    for (Integer dmg : hits) {
+                        total += dmg == null ? 0 : dmg;
+                    }
+                }
+                if (total > bestDamage) {
+                    bestDamage = total;
+                    keepOid = entry.getKey();
+                }
+            }
+            if (keepOid == null) {
+                return;
+            }
+            Map<Integer, List<Integer>> singleTarget = new HashMap<>();
+            singleTarget.put(keepOid, attack.allDamage.get(keepOid));
+            attack.allDamage = singleTarget;
+            attack.numAttacked = 1;
+            attack.numAttackedAndDamage = (1 << 4) | (attack.numAttackedAndDamage & 0x0F);
+        }
+
+        for (List<Integer> hits : attack.allDamage.values()) {
+            if (hits == null) {
+                continue;
+            }
+            for (int i = 0; i < hits.size(); i++) {
+                Integer dmg = hits.get(i);
+                if (dmg != null && dmg > 0) {
+                    hits.set(i, (int) Math.round(dmg * 1.1));
+                }
+            }
+        }
     }
 
     private boolean isBambooRain(int skillId) {

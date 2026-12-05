@@ -1169,7 +1169,8 @@ public class Monster extends AbstractLoadedLife {
             for (MonsterStatusEffect oldEffect : replacedEffects) {
                 service.interruptMobStatus(map.getId(), oldEffect);
             }
-            broadcastMonsterStatusMessage(PacketCreator.applyMonsterStatus(getObjectId(), effect, reflection));
+            effect.setEndTime(System.currentTimeMillis() + duration);
+            broadcastMonsterStatusMessage(PacketCreator.applyMonsterStatus(getObjectId(), effect, reflection, (int) duration));
             service.registerMobStatus(map.getId(), effect, () -> cancelStatusEffect(effect, effect.getStati().keySet()),
                     duration, overtimeAction, overtimeDelay);
             return true;
@@ -1246,9 +1247,11 @@ public class Monster extends AbstractLoadedLife {
 
         final Map<MonsterStatus, Integer> statis = status.getStati();
         if (stats.isBoss()) {
-            if (!(statis.containsKey(MonsterStatus.SPEED)
-                    && statis.containsKey(MonsterStatus.NINJA_AMBUSH)
-                    && statis.containsKey(MonsterStatus.WATK))) {
+            // BOSS 仅允许速度/忍者伏击/攻击力（压制术）类状态生效，其余控制类状态无效
+            boolean allowed = statis.containsKey(MonsterStatus.SPEED)
+                    || statis.containsKey(MonsterStatus.NINJA_AMBUSH)
+                    || statis.containsKey(MonsterStatus.WATK);
+            if (!allowed) {
                 return false;
             }
         }
@@ -1644,6 +1647,14 @@ public class Monster extends AbstractLoadedLife {
                     if (damage < dealDamage) {    // ninja ambush (type 2) is already displaying DOT to the caster
                         map.broadcastMessage(PacketCreator.damageMonster(getObjectId(), damage), getPosition());
                     }
+                } else if (type == 0) {
+                    // 毒雾等持续伤害(type 0)原先不广播任何伤害包：applyDamage 里的血条只发给施法者，
+                    // 导致除被技能直接命中的那只外，其余被毒到的怪看不到HP条与名称。
+                    // 与 type 1 保持一致，向伤害范围内的玩家广播 DAMAGE_MONSTER（含伤害数字/受击表现），
+                    // 再补发一次 SHOW_MONSTER_HP，让每只被毒到的怪都显示HP与名称。
+                    map.broadcastMessage(PacketCreator.damageMonster(getObjectId(), damage), getPosition());
+                    map.broadcastMessage(PacketCreator.showMonsterHP(getObjectId(),
+                            (int) Math.max(1, hp.get() * 100f / getMaxHp())), getPosition());
                 }
             }
         }

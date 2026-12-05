@@ -319,6 +319,10 @@ public class ItemInformationProvider {
         return ret;
     }
 
+    public boolean hasItemData(int itemId) {
+        return getItemData(itemId) != null;
+    }
+
     public List<Integer> getItemIdsInRange(int minId, int maxId, boolean ignoreCashItem) {
         List<Integer> list = new ArrayList<>();
 

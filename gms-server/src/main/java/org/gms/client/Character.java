@@ -57,6 +57,9 @@ import org.gms.model.dto.InventorySearchReqDTO;
 import org.gms.model.dto.InventorySearchRtnDTO;
 import org.gms.model.pojo.NewYearCardRecord;
 import org.gms.model.pojo.SkillEntry;
+import org.gms.provider.Data;
+import org.gms.provider.DataProviderFactory;
+import org.gms.provider.wz.WZFiles;
 import org.gms.net.packet.Packet;
 import org.gms.net.server.PlayerBuffValueHolder;
 import org.gms.net.server.PlayerCoolDownValueHolder;
@@ -2156,10 +2159,8 @@ public class Character extends AbstractCharacterObject {
                                 int nxGain = (mapitem.getItemId() == ItemId.NX_CARD_100 ? 100 : 250) * mItem.getQuantity(); //使点券支持按数量相乘
                                 this.getCashShop().gainCash(CashShop.NX_CREDIT, nxGain);
 
-                                if (GameConfig.getServerBoolean("use_announce_nx_coupon_loot")) {       //捡到点券是否展示
-                                    showHint(I18nUtil.getMessage("Character.pickupItem.message1", nxGain, this.getCashShop().getCash(CashShop.NX_CREDIT)), 300);
-                                    //showHint("捡到 #e#b" + nxGain + " NX#k#n (" + this.getCashShop().getCash(CashShop.NX_CREDIT) + " NX)", 300);
-                                }
+                                // 捡到点券始终给出提示（此前受 use_announce_nx_coupon_loot 开关控制，默认关闭导致无任何提示）
+                                showHint(I18nUtil.getMessage("Character.pickupItem.message1", nxGain, this.getCashShop().getCash(CashShop.NX_CREDIT)), 300);
 
                                 this.getMap().pickItemDrop(pickupPacket, mapitem);
                             } else if (InventoryManipulator.addFromDrop(client, mItem, true)) {
@@ -2209,10 +2210,8 @@ public class Character extends AbstractCharacterObject {
                         int nxGain = (mapitem.getItemId() == ItemId.NX_CARD_100 ? 100 : 250) * mItem.getQuantity(); //使点券支持按数量相乘
                         this.getCashShop().gainCash(CashShop.NX_CREDIT, nxGain);
 
-                        if (GameConfig.getServerBoolean("use_announce_nx_coupon_loot")) {       //捡到点券是否展示
-                            showHint(I18nUtil.getMessage("Character.pickupItem.message1", nxGain, this.getCashShop().getCash(CashShop.NX_CREDIT)), 300);
-                            //showHint("捡到 #e#b" + nxGain + " NX#k#n (" + this.getCashShop().getCash(CashShop.NX_CREDIT) + " NX)", 300);
-                        }
+                        // 捡到点券始终给出提示（此前受 use_announce_nx_coupon_loot 开关控制，默认关闭导致无任何提示）
+                        showHint(I18nUtil.getMessage("Character.pickupItem.message1", nxGain, this.getCashShop().getCash(CashShop.NX_CREDIT)), 300);
                     } else if (applyConsumeOnPickup(mItem.getItemId())) {//此段判断为处理捡取治疗道具和怪物卡加入图鉴
                     } else if (InventoryManipulator.addFromDrop(client, mItem, true)) {
                         if (mItem.getItemId() == ItemId.ARPQ_SPIRIT_JEWEL) {
@@ -7216,9 +7215,6 @@ public class Character extends AbstractCharacterObject {
                 localMaxMp += (int) ((hbmp.doubleValue() / 100) * localMaxMp);
             }
 
-            localMaxHp = Math.min(30000, localMaxHp);
-            localMaxMp = Math.min(30000, localMaxMp);
-
             StatEffect combo = getBuffEffect(BuffStat.ARAN_COMBO);
             if (combo != null) {
                 localwatk += combo.getX();
@@ -10083,6 +10079,21 @@ public class Character extends AbstractCharacterObject {
         executeRebornAs(Job.getById(jobId));
     }
 
+    /**
+     * 测试服：学习全部技能并点满（等价于 GM 命令 @maxskill）。
+     */
+    public void maxAllSkills() {
+        for (Data skill_ : DataProviderFactory.getDataProvider(WZFiles.STRING).getData("Skill.img").getChildren()) {
+            try {
+                Skill skill = SkillFactory.getSkill(Integer.parseInt(skill_.getName()));
+                changeSkillLevel(skill, (byte) skill.getMaxLevel(), skill.getMaxLevel(), -1);
+            } catch (NumberFormatException nfe) {
+                break;
+            } catch (NullPointerException npe) {
+            }
+        }
+    }
+
     public void executeRebornAs(Job job) {
         if (!GameConfig.getServerBoolean("use_rebirth_system")) {
             yellowMessage(I18nUtil.getMessage("Character.USE_REBIRTH_SYSTEM")); //重生系统未启用
@@ -10094,8 +10105,8 @@ public class Character extends AbstractCharacterObject {
         }
         addReborns();
         changeJob(job);
-        setLevel(0);
-        levelUp(true);
+        // 测试服：不再把等级重置为 1，保持当前等级（200）与属性不变，并把所有技能点满
+        maxAllSkills();
     }
 
     //EVENTS

@@ -60,6 +60,7 @@ import org.gms.constants.inventory.ItemConstants;
 import org.gms.constants.string.CharsetConstants;
 import org.gms.constants.skills.Buccaneer;
 import org.gms.constants.skills.Corsair;
+import org.gms.constants.skills.DarkKnight;
 import org.gms.constants.skills.ThunderBreaker;
 import org.gms.model.pojo.SkillEntry;
 import org.gms.net.encryption.InitializationVector;
@@ -1256,14 +1257,15 @@ public class PacketCreator {
         p.writeInt(summon.getOwner().getId());
         p.writeInt(summon.getObjectId());
         p.writeInt(summon.getSkill());
-        p.writeByte(0x0A); //v83
+        p.writeByte(summon.getOwner().getLevel()); // v92: nCharLevel
         p.writeByte(summon.getSkillLevel());
         p.writePos(summon.getPosition());
-        p.writeByte(summon.getStance());    //bMoveAction & foothold, found thanks to Rien dev team
-        p.writeShort(0);
-        p.writeByte(summon.getMovementType().getValue()); // 0 = don't move, 1 = follow (4th mage summons?), 2/4 = only tele follow, 3 = bird follow
-        p.writeBool(!summon.isPuppet()); // 0 and the summon can't attack - but puppets don't attack with 1 either ^.-
-        p.writeBool(!animated);
+        p.writeByte(0);                     // nMoveAction
+        p.writeShort(0);                    // nCurFoothold
+        p.writeByte(summon.getMovementType().getValue()); // nMoveAbility: 0 = don't move, 1 = follow
+        p.writeByte(summon.isPuppet() ? 0 : (summon.getSkill() == DarkKnight.BEHOLDER ? 2 : 1)); // nAssistType: 0 none, 1 attack, 2 heal
+        p.writeByte(animated ? 0 : 1);      // nEnterType
+        p.writeBool(false);                 // bShowAvatar
         return p;
     }
 
@@ -1549,14 +1551,22 @@ public class PacketCreator {
         int pCounter = -1;
         int mCounter = -1;
 
-        stati = stati.entrySet()  // to patch some status crashing players
-                .stream()
+        // 状态值必须按 v92 MobStat 位偏移升序写入，客户端按同一顺序解码；否则多状态技能会错位。
+        Map<MonsterStatus, MonsterStatusEffect> ordered = new LinkedHashMap<>();
+        stati.entrySet().stream()
                 .filter(e -> !(e.getKey().equals(MonsterStatus.WATK) || e.getKey().equals(MonsterStatus.WDEF)))
-                .collect(Collectors.toMap(e -> e.getKey(), e -> e.getValue()));
+                .sorted(Comparator.comparingInt(e -> e.getKey().getV92Shift()))
+                .forEach(e -> ordered.put(e.getKey(), e.getValue()));
+        stati = ordered;
 
         writeLongEncodeTemporaryMask(p, stati.keySet());    // packet structure mapped thanks to Eric
 
         for (Entry<MonsterStatus, MonsterStatusEffect> s : stati.entrySet()) {
+            if (s.getKey() == MonsterStatus.INERTMOB) { // v92 Disable：两个 bool
+                p.writeBool(false);
+                p.writeBool(false);
+                continue;
+            }
             MonsterStatusEffect mse = s.getValue();
             p.writeShort(mse.getStati().get(s.getKey()));
 
@@ -1573,7 +1583,8 @@ public class PacketCreator {
                 p.writeInt(skill != null ? skill.getId() : 0);
             }
 
-            p.writeShort(-1);    // duration
+            long remainingMs = mse.getEndTime() > 0 ? mse.getEndTime() - System.currentTimeMillis() : -1;
+            p.writeShort(remainingMs > 0 ? (short) Math.min(remainingMs / 500, Short.MAX_VALUE) : -1);    // duration (500ms 单位)
         }
 
         // reflect packet structure found thanks to Arnah (Vertisy)
@@ -1922,6 +1933,7 @@ public class PacketCreator {
             addExpirationTime(p, drop.getItem().getExpiration());
         }
         p.writeBool(!drop.isPlayerDrop());
+        p.writeByte(0); // v92 末尾字节（与 dropItemFromMapObject 一致，缺失会在组队变动时 error 38）
         return p;
     }
 
@@ -2035,15 +2047,8 @@ public class PacketCreator {
         p.writeInt(0); // m_nCompletedSetItemID
         p.writeInt(ItemConstants.getInventoryType(chr.getChair()) == InventoryType.SETUP ? chr.getChair() : 0);
 
-        if (enteringField) {
-            Point spawnPos = new Point(chr.getPosition());
-            spawnPos.y -= 42;
-            p.writePos(spawnPos);
-            p.writeByte(6);
-        } else {
-            p.writePos(chr.getPosition());
-            p.writeByte(chr.getStance());
-        }
+        p.writePos(chr.getPosition());
+        p.writeByte(chr.getStance());
 
         p.writeShort(0);//chr.getFh()
         p.writeByte(0);
@@ -2365,13 +2370,14 @@ public class PacketCreator {
         return p;
     }
 
-    public static Packet summonAttack(int cid, int summonOid, byte direction, List<SummonAttackEntry> allDamage) {
+    public static Packet summonAttack(int cid, int summonSkillId, byte direction, List<SummonAttackEntry> allDamage) {
         OutPacket p = OutPacket.create(SendOpcode.SUMMON_ATTACK);
         //b2 00 29 f7 00 00 9a a3 04 00 c8 04 01 94 a3 04 00 06 ff 2b 00
+        // v92：cid + 召唤技能ID + direction + 4 + 目标数（没有 v83 的 char level 字节）
         p.writeInt(cid);
-        p.writeInt(summonOid);
-        p.writeByte(0);     // char level
+        p.writeInt(summonSkillId);
         p.writeByte(direction);
+        p.writeByte(4);
         p.writeByte(allDamage.size());
         for (SummonAttackEntry attackEntry : allDamage) {
             p.writeInt(attackEntry.getMonsterOid()); // oid
@@ -2896,8 +2902,15 @@ public class PacketCreator {
     public static Packet giveBuff(int buffid, int bufflength, List<Pair<BuffStat, Integer>> statups) {
         final OutPacket p = OutPacket.create(SendOpcode.GIVE_BUFF);
         boolean special = false;
-        writeLongMask(p, statups);
-        for (Pair<BuffStat, Integer> statup : statups) {
+        // 客户端按位掩码从低位到高位读取每个 buff 的数值：先读 firstmask 内的状态，再读 secondmask 内的状态。
+        // 若 statups 未按此顺序排列（例如集中精力的 WATK 排在 CONCENTRATE/STANCE 之前），
+        // 客户端会把数值错配到其他 buff 上，表现为某些效果（如稳如泰山）不生效。
+        List<Pair<BuffStat, Integer>> ordered = new ArrayList<>(statups);
+        ordered.sort(Comparator
+                .comparingInt((Pair<BuffStat, Integer> s) -> s.getLeft().isFirst() ? 0 : 1)
+                .thenComparingLong(s -> s.getLeft().getValue()));
+        writeLongMask(p, ordered);
+        for (Pair<BuffStat, Integer> statup : ordered) {
             if (statup.getLeft().equals(BuffStat.MONSTER_RIDING) || statup.getLeft().equals(BuffStat.HOMING_BEACON)) {
                 special = true;
             }
@@ -3143,14 +3156,12 @@ public class PacketCreator {
         int[] masks = new int[4];
 
         for (MonsterStatus statup : stati) {
-            int pos = statup.isFirst() ? 0 : 2;
-            for (int i = 0; i < 2; i++) {
-                masks[pos + i] |= statup.getValue() >> 32 * i;
-            }
+            masks[statup.getV92Set()] |= statup.getV92Mask();
         }
 
-        for (int mask : masks) {
-            p.writeInt(mask);
+        // v92 客户端按 set3→set0 的顺序读取掩码
+        for (int i = 3; i >= 0; i--) {
+            p.writeInt(masks[i]);
         }
     }
 
@@ -4031,7 +4042,7 @@ public class PacketCreator {
                 addPartyStatus(forChannel, party, p, false);
                 break;
             case CHANGE_LEADER:
-                p.writeByte(0x1B);
+                p.writeByte(0x1F); // ChangePartyBoss_Done = 31（v92），写成 0x1B 会被客户端当成 InviteParty_Accepted
                 p.writeInt(target.getId());
                 p.writeByte(0);
                 break;
@@ -4072,55 +4083,105 @@ public class PacketCreator {
         return p;
     }
 
-    private static void writeIntMask(OutPacket p, Map<MonsterStatus, Integer> stats) {
-        int firstmask = 0;
-        int secondmask = 0;
-        for (MonsterStatus stat : stats.keySet()) {
-            if (stat.isFirst()) {
-                firstmask |= stat.getValue();
-            } else {
-                secondmask |= stat.getValue();
-            }
+    private static void writeV92MobStatMask(OutPacket p, Collection<MonsterStatus> stati) {
+        int[] masks = new int[4];
+        for (MonsterStatus stat : stati) {
+            masks[stat.getV92Set()] |= stat.getV92Mask();
         }
-        p.writeInt(firstmask);
-        p.writeInt(secondmask);
+        // v92 客户端按 set3→set0 的顺序读取掩码
+        for (int i = 3; i >= 0; i--) {
+            p.writeInt(masks[i]);
+        }
     }
 
     public static Packet applyMonsterStatus(final int oid, final MonsterStatusEffect mse, final List<Integer> reflection) {
+        return applyMonsterStatus(oid, mse, reflection, -1);
+    }
+
+    /**
+     * v92 MobStatSet（0x11A）。
+     * <p>
+     * 结构：mobOid(int) + 4×int 掩码（set3→set0）+ 每个状态 [nOption(short) + (mobSkill? rOption/skillLevel(short,short) : skillId(int)) + duration(short,500ms)]
+     * + 反射值（可选）+ delay(short 100) + byte 0 + [movementAffecting ? bool false]。
+     */
+    public static Packet applyMonsterStatus(final int oid, final MonsterStatusEffect mse, final List<Integer> reflection, final int durationMs) {
         Map<MonsterStatus, Integer> stati = mse.getStati();
-        final OutPacket p = OutPacket.create(SendOpcode.APPLY_MONSTER_STATUS);
+        final OutPacket p = OutPacket.create(SendOpcode.MOB_STAT_SET);
         p.writeInt(oid);
-        p.writeLong(0);
-        writeIntMask(p, stati);
-        for (Map.Entry<MonsterStatus, Integer> stat : stati.entrySet()) {
+        writeV92MobStatMask(p, stati.keySet());
+
+        boolean movementAffecting = false;
+        int pCounter = -1;
+        int mCounter = -1;
+        final short duration = (short) (durationMs > 0 ? Math.min(durationMs / 500, Short.MAX_VALUE) : -1);
+
+        // 状态值必须按 v92 MobStat 位偏移升序写入，客户端按同一顺序解码；否则多状态技能会错位。
+        List<Map.Entry<MonsterStatus, Integer>> orderedStati = new ArrayList<>(stati.entrySet());
+        orderedStati.sort(Comparator.comparingInt(e -> e.getKey().getV92Shift()));
+
+        for (Map.Entry<MonsterStatus, Integer> stat : orderedStati) {
+            MonsterStatus st = stat.getKey();
+            if (st == MonsterStatus.INERTMOB) { // v92 Disable：两个 bool，无数值/时长
+                p.writeBool(false);
+                p.writeBool(false);
+                continue;
+            }
             p.writeShort(stat.getValue());
             if (mse.isMonsterSkill()) {
                 writeMobSkillId(p, mse.getMobSkill().getId());
+                switch (st) {
+                    case WEAPON_REFLECT -> pCounter = mse.getMobSkill().getX();
+                    case MAGIC_REFLECT -> mCounter = mse.getMobSkill().getY();
+                }
             } else {
-                p.writeInt(mse.getSkill().getId());
+                p.writeInt(mse.getSkill() != null ? mse.getSkill().getId() : 0);
             }
-            p.writeShort(-1); // might actually be the buffTime but it's not displayed anywhere
-        }
-        int size = stati.size(); // size
-        if (reflection != null) {
-            for (Integer ref : reflection) {
-                p.writeInt(ref);
-            }
-            if (reflection.size() > 0) {
-                size /= 2; // This gives 2 buffs per reflection but it's really one buff
+            p.writeShort(duration);
+            if (st.isV92MovementAffecting()) {
+                movementAffecting = true;
             }
         }
-        p.writeByte(size); // size
-        p.writeInt(0);
+
+        if (reflection != null && !reflection.isEmpty()) {
+            if (pCounter != -1) {
+                pCounter = reflection.get(0);
+            }
+            if (mCounter != -1) {
+                mCounter = reflection.get(reflection.size() > 1 ? 1 : 0);
+            }
+        }
+        if (pCounter != -1) {
+            p.writeInt(pCounter);
+        }
+        if (mCounter != -1) {
+            p.writeInt(mCounter);
+        }
+        if (pCounter != -1 || mCounter != -1) {
+            p.writeInt(100);
+        }
+
+        p.writeShort(100); // delay
+        p.writeByte(0);    // calcDamageStatIndex
+        if (movementAffecting) {
+            p.writeBool(false);
+        }
         return p;
     }
 
     public static Packet cancelMonsterStatus(int oid, Map<MonsterStatus, Integer> stats) {
-        final OutPacket p = OutPacket.create(SendOpcode.CANCEL_MONSTER_STATUS);
+        final OutPacket p = OutPacket.create(SendOpcode.MOB_STAT_RESET);
         p.writeInt(oid);
-        p.writeLong(0);
-        writeIntMask(p, stats);
-        p.writeInt(0);
+        writeV92MobStatMask(p, stats.keySet());
+        boolean movementAffecting = false;
+        for (MonsterStatus stat : stats.keySet()) {
+            if (stat.isV92MovementAffecting()) {
+                movementAffecting = true;
+            }
+        }
+        p.writeByte(0);
+        if (movementAffecting) {
+            p.writeBool(false);
+        }
         return p;
     }
 
@@ -4163,7 +4224,8 @@ public class PacketCreator {
         p.writeInt(mist.getBox().y);
         p.writeInt(mist.getBox().x + mist.getBox().width);
         p.writeInt(mist.getBox().y + mist.getBox().height);
-        p.writeInt(0);
+        p.writeInt(0); // pInfo
+        p.writeInt(0); // nPhase（v92 新增，缺少会导致客户端越界读取，error 38 闪退）
         return p;
     }
 
@@ -4205,18 +4267,24 @@ public class PacketCreator {
     public static Packet updateBuddylist(Collection<BuddylistEntry> buddylist) {
         OutPacket p = OutPacket.create(SendOpcode.BUDDYLIST);
         p.writeByte(7);
-        p.writeByte(buddylist.size());
+        int visible = 0;
+        for (BuddylistEntry buddy : buddylist) {
+            if (buddy.isVisible()) {
+                visible++;
+            }
+        }
+        p.writeByte(visible);
         for (BuddylistEntry buddy : buddylist) {
             if (buddy.isVisible()) {
                 p.writeInt(buddy.getCharacterId()); // cid
-                p.writeFixedString(getRightPaddedStr(buddy.getName(), '\0', 13));
+                p.writeFixedString(getRightPaddedStr(buddy.getName(), '\0', 13), 13);
                 p.writeByte(0); // opposite status
                 p.writeInt(buddy.getChannel() - 1);
-                p.writeFixedString(getRightPaddedStr(buddy.getGroup(), '\0', 13));
-                p.writeInt(0);//mapid?
+                // v92 GW_Friend 的 group 字段固定 17 字节，必须用双参重载，否则会被截断成 13 字节
+                p.writeFixedString(getRightPaddedStr(buddy.getGroup(), '\0', 17), 17);
             }
         }
-        for (int x = 0; x < buddylist.size(); x++) {
+        for (int x = 0; x < visible; x++) {
             p.writeInt(0);//mapid?
         }
         return p;
@@ -4233,15 +4301,17 @@ public class PacketCreator {
         p.writeByte(9);
         p.writeInt(chrIdFrom);
         p.writeString(nameFrom);
-        p.writeInt(chrIdFrom);
-        p.writeFixedString(getRightPaddedStr(nameFrom, '\0', 11));
-        p.writeByte(0x09);
-        p.writeByte(0xf0);
-        p.writeByte(0x01);
-        p.writeInt(0x0f);
-        p.writeFixedString(GameConstants.DEFAULT_BUDDY_GROUP);
+        p.writeInt(0); // nLevel
+        p.writeInt(0); // nJobCode
+        // v92 客户端对这段 GW_Friend 结构按固定 39 字节整体拷贝（DecodeBuffer），
+        // 少写任何一个字段都会读取越界并抛出 error code 38。
+        p.writeInt(chrIdFrom); // dwFriendID
+        p.writeFixedString(getRightPaddedStr(nameFrom, '\0', 13), 13);
+        p.writeByte(0); // nFlag
+        p.writeInt(0); // nChannelID
+        // 同上：group 必须写满 17 字节（原先单参重载只写 13 字节，导致客户端越界 error 38）
+        p.writeFixedString(getRightPaddedStr(GameConstants.DEFAULT_BUDDY_GROUP, '\0', 17), 17);
         p.writeByte(0);
-        p.writeInt(chrId);
         return p;
     }
 
@@ -4419,6 +4489,20 @@ public class PacketCreator {
     }
 
     /**
+     * v92 磁石技能（Monster Magnet）的抓取结果包。
+     * <p>
+     * 参照 Vertisy v92 {@code MaplePacketCreator.showMagnet}：mobId(int) + success(byte) + 10 字节填充。
+     * v92 客户端在读取该包时会再 skip(10)，漏写会让后续数据错位（表现为技能无任何反应）。
+     */
+    public static Packet showMagnet(int mobOid, byte success) {
+        final OutPacket p = OutPacket.create(SendOpcode.SHOW_MAGNET);
+        p.writeInt(mobOid);
+        p.writeByte(success);
+        p.skip(10);
+        return p;
+    }
+
+    /**
      * Sends a player hint.
      *
      * @param hint   The hint it's going to send.
@@ -4556,12 +4640,12 @@ public class PacketCreator {
         return p;
     }
 
-    public static Packet movePet(int cid, int pid, byte slot, List<LifeMovementFragment> moves) {
+    public static Packet movePet(int cid, byte slot, InPacket movementPacket, long movementDataLength) {
         final OutPacket p = OutPacket.create(SendOpcode.MOVE_PET);
+        // v92 客户端 MOVE_PET = cid + slot + MovePath（原始字节转发），没有 v83 的 pid(int) 和 int 计数
         p.writeInt(cid);
         p.writeByte(slot);
-        p.writeInt(pid);
-        serializeMovementList(p, moves);
+        rebroadcastMovementList(p, movementPacket, movementDataLength);
         return p;
     }
 

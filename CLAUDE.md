@@ -96,6 +96,11 @@ NojbMS 是一个冒险岛（MapleStory v92，GMS 协议）私服服务端，基�
 - **登录与迁移**：普通重登必须等旧会话最终存档结束并释放账号；同世界切线/商城返回复用内存角色，后继会话的写入不能越过旧会话。GM 跨世界迁移等待最终保存后再读库。失败累计三次后丢弃最终存档并放行的策略沿用 datas-server，不能将其描述为持续数据库故障下也绝不丢进度。
 - **自动存档**：每个 World 使用 fixed-delay，首轮及每轮结束后间隔 **1 小时**。不要恢复为逐角色同步 SQL 或固定频率追赶积压。DDL/索引和参数迁移仍需在获准部署时执行。
 - **账号/角色级联删除有坑**：`deleteCharacterEntry` 存在 NPE 风险，扩展值表（`ExtendValue`）会被复用，且鉴权与删除逻辑分离。改动账号/角色删除流程前先把这条链路读全。
+- **商店商品必须存在于客户端 WZ**：客户端打开商店后会为每个条目构建 ItemInfo，任一商品在客户端 `Item.wz` 中不存在就会抛 `21000003` 并强制断线。`Shop.createFromDB` 现在用 `ItemInformationProvider.hasItemData` 跳过非装备的“幽灵商品”（2001526/2001534/4160051、Cash 5000xxx 等），且**不要**再向所有商店统一追加飞镖 / 子弹。
+- **buff 包数值顺序**：`PacketCreator.giveBuff` 的数值按掩码位从低到高写入，客户端也按位读取；多状态 buff 必须按（`isFirst` 优先、位值升序）排序，否则数值串位（例如冥想 / 精神力 / 集中精力的稳如泰山失效）。
+- **v92 怪物状态**：opcode 为 0x11A/0x11B，4 组 MobStat 掩码按 set3→set0 下发，数值必须按 `MonsterStatus` 位偏移升序写并附带剩余时长；新增状态时位偏移必须与客户端一致。
+- **v92 伤害包**：群攻每个目标后额外 4 字节；魔法攻击包头有 75 字节混淆区（按 +24 读取技能）；无可靠攻击框 / 碰撞框时只跳过距离检测，绝不能吞掉伤害。
+- **帮助 NPC 与商店**：`scripts-zh-CN/npc/9900001.js` 按 shopId 打开 9900001（GM 商店）、9900002（任务道具商店）、9900003（随身商店）；三者的 `shops.npcid` 都是 9900001，必须用 `isShopId=true` 按商店 ID 查，不能按 npcid 反查。
 - **掉落数据**：怪物掉落 `drop_data(dropperid,itemid,minimum_quantity,maximum_quantity,questid,chance)` 按 `dropperid` 精确匹配，**不继承** Mob.wz 的 `info/link`；`questid <= 0` 为公共掉落，否则只有对应任务进行中才能拾取。反应器掉落 `reactordrops(reactorid,itemid,chance,questid)` 按地图实际 `reactorid` 匹配，`Reactor.wz` 的 link 同样不共享掉落；`chance` 是**倒数概率**（`Math.random() < dropRate / chance`，1=必掉、4=25%）。`drop_data.chance` 则是百万分比（`Randomizer.nextInt(999999) < chance`）。客户端没有独立掉落表，怪物掉落对齐以 `wz/String.wz/MonsterBook.img.xml` 的 `reward` 列表为客户端基准（key 即 `dropperid`）。掉落修复统一新增 Flyway 迁移，不要改 `V1.0.x` 历史文件。
 
 ## wz 补丁工作流

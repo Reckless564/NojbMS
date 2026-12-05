@@ -72,11 +72,13 @@ public class GuildPackets {
         return p;
     }
 
-    public static Packet guildInvite(int guildId, String charName) {
+    public static Packet guildInvite(int guildId, String charName, int level, int job) {
         OutPacket p = OutPacket.create(SendOpcode.GUILD_OPERATION);
         p.writeByte(0x05);
         p.writeInt(guildId);
         p.writeString(charName);
+        p.writeInt(level); // nLevel
+        p.writeInt(job); // nJobCode
         return p;
     }
 
@@ -502,12 +504,12 @@ public class GuildPackets {
         return p;
     }
 
-    public static Packet allianceInvite(int allianceid, Character chr) {
+    public static Packet allianceInvite(int allianceid, String allianceName) {
         OutPacket p = OutPacket.create(SendOpcode.ALLIANCE_OPERATION);
         p.writeByte(0x03);
         p.writeInt(allianceid);
-        p.writeString(chr.getName());
-        p.writeShort(0);
+        p.writeString(allianceName);
+        p.writeShort(0); // 第二个字符串，客户端未使用
         return p;
     }
 

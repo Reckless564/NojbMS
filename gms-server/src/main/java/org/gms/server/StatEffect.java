@@ -143,6 +143,7 @@ public class StatEffect {
     private List<Pair<BuffStat, Integer>> statups;
     private Map<MonsterStatus, Integer> monsterStatus;
     private int x, y, mobCount, moneyCon, cooldown, morphId = 0, ghost, fatigue, berserk, booster;
+    private int range;
     private double prop;
     private int itemCon, itemConNo;
     private int damage, attackCount, fixdamage;
@@ -270,6 +271,7 @@ public class StatEffect {
         ret.nuffSkill = DataTool.getInt("nuffSkill", source, 0);
 
         ret.mobCount = DataTool.getInt("mobCount", source, 1);
+        ret.range = DataTool.getInt("range", source, 0);
         ret.cooldown = DataTool.getInt("cooltime", source, 0);
         ret.morphId = DataTool.getInt("morph", source, 0);
         ret.ghost = DataTool.getInt("ghost", source, 0);
@@ -300,6 +302,14 @@ public class StatEffect {
         } else {
             ret.duration *= 1000; // items have their times stored in ms, of course
             ret.overTime = overTime;
+        }
+        // 恶龙附身(主动) 1321011 是开关型技能，需要作为持续 buff 下发
+        if (skill && sourceid == DarkKnight.BERSERK_ACTIVE) {
+            ret.overTime = true;
+        }
+        // 力量崩坏/防御崩坏/完全崩坏：WZ 没有 time，若不补时长则下发的 SEAL_SKILL 状态时长为 0，实际无效
+        if (skill && (sourceid == Crusader.ARMOR_CRASH || sourceid == DragonKnight.POWER_CRASH || sourceid == WhiteKnight.MAGIC_CRASH)) {
+            ret.duration = 20000;
         }
 
         ArrayList<Pair<BuffStat, Integer>> statups = new ArrayList<>();
@@ -443,7 +453,9 @@ public class StatEffect {
                     addBuffStatPairToListIfNotZero(statups, BuffStat.EXP_INCREASE, DataTool.getInt("expinc", source, 0));
                 }
             } else {
-                if (isMapChair(sourceid)) {
+                if (sourceid == DarkKnight.BERSERK_ACTIVE) {
+                    addBuffStatPairToListIfNotZero(statups, BuffStat.BERSERK, 1);
+                } else if (isMapChair(sourceid)) {
                     addBuffStatPairToListIfNotZero(statups, BuffStat.MAP_CHAIR, 1);
                 } else if ((sourceid == Beginner.NIMBLE_FEET || sourceid == Noblesse.NIMBLE_FEET || sourceid == Evan.NIMBLE_FEET || sourceid == Legend.AGILE_BODY) && GameConfig.getServerBoolean("use_ultra_nimble_feet")) {
                     ret.jump = (short) (ret.speed * 4);
@@ -580,6 +592,15 @@ public class StatEffect {
                 case Cleric.INVINCIBLE:
                     statups.add(new Pair<>(BuffStat.INVINCIBLE, x));
                     break;
+                case FPWizard.MEDITATION:
+                case ILWizard.MEDITATION:
+                    // 客户端skill.wz描述(2101001/2201001)：提升魔力(mad=N)的同时获得2N%不被击退(稳如泰山)，持续N*10秒(time字段)
+                    statups.add(new Pair<>(BuffStat.STANCE, (int) ret.matk * 2));
+                    break;
+                case Evan.BLESSING_OF_THE_ONYX:
+                    // 客户端skill.wz描述(22181000)：主动使用后在time秒内提升物理/魔法防御，并获得prop%不被击退(稳如泰山)
+                    statups.add(new Pair<>(BuffStat.STANCE, iprop));
+                    break;
                 case Priest.HOLY_SYMBOL:
                 case SuperGM.HOLY_SYMBOL:
                     statups.add(new Pair<>(BuffStat.HOLY_SYMBOL, x));
@@ -609,7 +630,8 @@ public class StatEffect {
                     break;
                 case Evan.SLOW:
                     statups.add(new Pair<>(BuffStat.SLOW, x));
-                    // BOWMAN
+                    break;
+                // BOWMAN
                 case Priest.MYSTIC_DOOR:
                 case Hunter.SOUL_ARROW:
                 case Crossbowman.SOUL_ARROW:
@@ -625,6 +647,8 @@ public class StatEffect {
                     break;
                 case Bowmaster.CONCENTRATE:
                     statups.add(new Pair<>(BuffStat.CONCENTRATE, x));
+                    // 客户端skill.wz描述(3121008)明确包含“不被击退(稳如泰山)”，数值与MP消耗减少同为x
+                    statups.add(new Pair<>(BuffStat.STANCE, x));
                     break;
                 case Bowmaster.HAMSTRING:
                     statups.add(new Pair<>(BuffStat.HAMSTRING, x));
@@ -839,7 +863,8 @@ public class StatEffect {
                     break;
                 case Evan.PHANTOM_IMPRINT:
                     monsterStatus.put(MonsterStatus.PHANTOM_IMPRINT, x);
-                    //ARAN
+                    break;
+                //ARAN
                 case Aran.COMBO_ABILITY:
                     statups.add(new Pair<>(BuffStat.ARAN_COMBO, 100));
                     break;
@@ -935,6 +960,16 @@ public class StatEffect {
 
         int hpchange = calcHPChange(applyfrom, primary, affectedPlayers);
         int mpchange = calcMPChange(applyfrom, primary);
+        // 恶龙附身(主动)：开启时治疗效果被限制，最多只能恢复至维持恶龙附身的 HP 上限（被动 1320006 的 x%）
+        if (isHeal() && hpchange > 0 && applyto.getBuffEffect(BuffStat.BERSERK) != null) {
+            int berserkLevel = applyto.getSkillLevel(DarkKnight.BERSERK);
+            if (berserkLevel > 0) {
+                Skill berserkSkill = SkillFactory.getSkill(DarkKnight.BERSERK);
+                int effectLevel = Math.min(berserkLevel, berserkSkill.getMaxLevel());
+                int hpThreshold = (int) (applyto.getCurrentMaxHp() * berserkSkill.getEffect(effectLevel).getX() / 100.0);
+                hpchange = Math.min(hpchange, Math.max(0, hpThreshold - applyto.getHp()));
+            }
+        }
         if (primary) {
             if (itemConNo != 0) {
                 if (!applyto.getAbstractPlayerInteraction().hasItem(itemCon, itemConNo)) {
@@ -945,8 +980,11 @@ public class StatEffect {
             }
         } else {
             if (isResurrection()) {
+                // v92: 复活时把角色从地图移除后重新生成，避免对死亡角色广播 stance 导致其他客户端崩溃
                 hpchange = applyto.getCurrentMaxHp();
-                applyto.broadcastStance(applyto.isFacingLeft() ? 5 : 4);
+                applyto.setStance(0);
+                applyto.getMap().broadcastMessage(applyto, PacketCreator.removePlayerFromMap(applyto.getId()), false);
+                applyto.getMap().broadcastSpawnPlayerMapObjectMessage(applyto, applyto, false);
             }
         }
 
@@ -1194,6 +1232,10 @@ public class StatEffect {
             } else if (isSeal() && monster.isBoss()) {  // thanks IxianMace for noticing seal working on bosses
                 // do nothing
             } else {
+                if (sourceid == Page.THREATEN) {
+                    // 压制术：强制把怪物仇恨/控制器切到施法者
+                    monster.aggroSwitchController(applyfrom, true);
+                }
                 if (makeChanceResult()) {
                     monster.applyStatus(applyfrom, new MonsterStatusEffect(getMonsterStati(), skill_, null, false), isPoison(), getDuration());
                     if (isCrash()) {
@@ -1929,6 +1971,10 @@ public class StatEffect {
 
     public int getMobCount() {
         return mobCount;
+    }
+
+    public int getRange() {
+        return range;
     }
 
     public int getFixDamage() {

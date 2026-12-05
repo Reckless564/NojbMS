@@ -65,7 +65,6 @@ import java.awt.*;
 import java.util.*;
 import java.util.List;
 
-import static java.util.concurrent.TimeUnit.MINUTES;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
@@ -292,24 +291,25 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                         }
                         if (checkDistance && !isWithinAttackBox(player, monster, attackEffect, attack, teleportBeforePosForDistanceCheck, movementBeforePosForDistanceCheck)) {
                             boolean useBbox = shouldUseBoundingBox(monster);
-                            if (!hasReliableDistanceGeometry(attackEffect, useBbox)) {
-                                continue;
-                            }
-                            DistanceCheckSample distanceSample = chooseBestDistanceCheckSample(
-                                    player.getPosition(),
-                                    monster,
-                                    useBbox,
-                                    teleportBeforePosForDistanceCheck,
-                                    movementBeforePosForDistanceCheck
-                            );
-                            if (distanceSample.distanceSq > distanceToDetect && distanceSample.distanceSq > distanceHackWorstDistance) {
-                                distanceHackWorstMonster = monster;
-                                distanceHackWorstDistance = distanceSample.distanceSq;
-                                distanceHackWorstThreshold = distanceToDetect;
-                                distanceHackWorstUseBbox = useBbox;
-                                distanceHackWorstCheckPos = new Point(distanceSample.checkPos);
-                                distanceHackWorstUsedTeleportContext = distanceSample.usedTeleportContext;
-                                distanceHackWorstUsedMovementContext = distanceSample.usedMovementContext;
+                            // 技能攻击框与怪物碰撞框都不可用时（如魔法弹、魔法双击等 v92 中无 lt/rb 的魔法技能），
+                            // 无法可靠判定距离，只跳过距离外挂检测，不能因此吞掉有效伤害。
+                            if (hasReliableDistanceGeometry(attackEffect, useBbox)) {
+                                DistanceCheckSample distanceSample = chooseBestDistanceCheckSample(
+                                        player.getPosition(),
+                                        monster,
+                                        useBbox,
+                                        teleportBeforePosForDistanceCheck,
+                                        movementBeforePosForDistanceCheck
+                                );
+                                if (distanceSample.distanceSq > distanceToDetect && distanceSample.distanceSq > distanceHackWorstDistance) {
+                                    distanceHackWorstMonster = monster;
+                                    distanceHackWorstDistance = distanceSample.distanceSq;
+                                    distanceHackWorstThreshold = distanceToDetect;
+                                    distanceHackWorstUseBbox = useBbox;
+                                    distanceHackWorstCheckPos = new Point(distanceSample.checkPos);
+                                    distanceHackWorstUsedTeleportContext = distanceSample.usedTeleportContext;
+                                    distanceHackWorstUsedMovementContext = distanceSample.usedMovementContext;
+                                }
                             }
                         }
                     }
@@ -423,10 +423,14 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                     }
                     if (player.getBuffedValue(BuffStat.SLOW) != null) {
                         Skill slow = SkillFactory.getSkill(Evan.SLOW);
-                        if (slow.getEffect(player.getSkillLevel(slow)).makeChanceResult()) {
-                            MonsterStatusEffect monsterStatusEffect = new MonsterStatusEffect(Collections.singletonMap(MonsterStatus.SPEED, slow.getEffect(player.getSkillLevel(slow)).getX()), slow, null, false);
-                            long duration = MINUTES.toMillis(slow.getEffect(player.getSkillLevel(slow)).getY());
-                            monster.applyStatus(player, monsterStatusEffect, false, duration);
+                        int slowLevel = player.getSkillLevel(slow);
+                        if (slowLevel > 0) {
+                            StatEffect slowEffect = slow.getEffect(slowLevel);
+                            if (slowEffect.makeChanceResult()) {
+                                MonsterStatusEffect monsterStatusEffect = new MonsterStatusEffect(Collections.singletonMap(MonsterStatus.SPEED, slowEffect.getX()), slow, null, false);
+                                // 缓速术描述为“在 x 秒内降低移动速度”，WZ 的 y 是秒数，不能按分钟换算
+                                monster.applyStatus(player, monsterStatusEffect, false, SECONDS.toMillis(slowEffect.getY()));
+                            }
                         }
                     }
                     if (player.getBuffedValue(BuffStat.BLIND) != null) {
@@ -689,7 +693,10 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
         if (skillId < 0 || skillId > 99_999_999) {
             return null;
         }
-        int bodyEnd = 51 + numAttacked * (4 + 14 + numDamage * 4);
+        // 每个目标末尾还有固定 4 字节（与魔法攻击一致），漏读会让第 2 个起的目标 oid 错位，
+        // 表现为群攻/龙咆哮/无双枪等只能打中（或打死）一个怪物。
+        int targetStep = 4 + 14 + numDamage * 4 + 4;
+        int bodyEnd = 51 + numAttacked * targetStep;
         if (data.length < bodyEnd || data.length > bodyEnd + 16) {
             return null;
         }
@@ -711,6 +718,7 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                 }
                 dmg.add(damage);
             }
+            offset += 4; // 每个目标末尾的 4 字节
             allDamage.put(oid, dmg);
         }
         // 目标已死亡/已离开地图时不回落标准解析（applyAttack 会忽略找不到的怪物），
@@ -891,18 +899,27 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
             ret.skill = 0;
             ret.skilllevel = 0;
         }
-        // 同近战：display/action/stance/speed 位于混淆头固定偏移（见 parseWingsAttack）
-        ret.display = data[38] & 0xFF;
-        ret.direction = data[39] & 0xFF;
-        ret.stance = data[40] & 0xFF;
-        ret.speed = data[42] & 0xFF;
+        // 近战/远程与魔法的混淆头长度不同：
+        //   近战/远程 51 字节头，display/action/stance/speed 位于 [38]/[39]/[40]/[42]；
+        //   魔法 75 字节头（多出 24 字节施法数据），对应字段整体后移 24 字节，
+        //   位于 [62]/[63]/[64]/[66]。若魔法仍按近战偏移读取，会得到远端
+        //   display=0xF8、action=0xFF、stance=0xFF 等非法值，导致施法者在对
+        //   其他客户端上卡在跳跃/异常动作，被治疗者客户端更会直接卡死。
+        int base = magic ? 62 : 38;
+        if (data.length < base + 5) {
+            base = 38; // 异常短包回退旧偏移，避免越界
+        }
+        ret.display = data[base] & 0xFF;
+        ret.direction = data[base + 1] & 0xFF;
+        ret.stance = data[base + 2] & 0xFF;
+        ret.speed = data[base + 4] & 0xFF;
         ret.ranged = ranged;
         ret.magic = magic;
         ret.allDamage = allDamage;
         return ret;
     }
 
-    private static int readIntLE(byte[] data, int offset) {
+    protected static int readIntLE(byte[] data, int offset) {
         if (offset + 4 > data.length) {
             return -1;
         }
@@ -1358,7 +1375,7 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
      * 获取怪物在地图中的实际矩形范围。
      * 有 bbox 时使用怪物 bbox；否则退化为怪物中心点的 1x1 矩形。
      */
-    private static Rectangle getMonsterBounds(Monster monster) {
+    protected static Rectangle getMonsterBounds(Monster monster) {
         MonsterStats stats = monster.getStats();
         if (stats == null || !stats.hasBbox()) {
             Point mobPos = monster.getPosition();

@@ -261,8 +261,8 @@ public enum SendOpcode implements Opcode {
     SPAWN_MONSTER_CONTROL(0x116), // 控制生成怪物
     MOVE_MONSTER(0x117), // 移动怪物
     MOVE_MONSTER_RESPONSE(0x118), // 移动怪物响应
-    APPLY_MONSTER_STATUS(0xF2), // 应用怪物状态
-    CANCEL_MONSTER_STATUS(0xF3), // 取消怪物状态
+    MOB_STAT_SET(0x11A), // 应用怪物状态（v92 MobStatSet，旧 0xF2 在 v92 无对应，会导致客户端错位/怪物卡住）
+    MOB_STAT_RESET(0x11B), // 取消怪物状态（v92 MobStatReset）
     RESET_MONSTER_ANIMATION(0x11C),//LOL? o.o // 重置怪物动画
     //Something with mob, but can't figure out00 // 与怪物有关，但无法确定
     DAMAGE_MONSTER(0x11E), // 怪物受到伤害

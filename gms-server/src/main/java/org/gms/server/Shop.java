@@ -40,35 +40,19 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * @author Matze
  */
 public class Shop {
     private static final Logger log = LoggerFactory.getLogger(Shop.class);
-    private static final Set<Integer> rechargeableItems = new LinkedHashSet<>();
 
     private final int id;
     private final int npcId;
     private final List<ShopItem> items;
     private final int tokenvalue = 1000000000;
     private final int token = ItemId.GOLDEN_MAPLE_LEAF;
-
-    static {
-        for (int throwingStarId : ItemId.allThrowingStarIds()) {
-            rechargeableItems.add(throwingStarId);
-        }
-        rechargeableItems.add(ItemId.BLAZE_CAPSULE);
-        rechargeableItems.add(ItemId.GLAZE_CAPSULE);
-        rechargeableItems.add(ItemId.BALANCED_FURY);
-        rechargeableItems.remove(ItemId.DEVIL_RAIN_THROWING_STAR); // doesn't exist
-        for (int bulletId : ItemId.allBulletIds()) {
-            rechargeableItems.add(bulletId);
-        }
-    }
 
     private Shop(int id, int npcId) {
         this.id = id;
@@ -292,20 +276,21 @@ public class Shop {
                 ps.setInt(1, shopId);
 
                 try (ResultSet rs = ps.executeQuery()) {
-                    List<Integer> recharges = new ArrayList<>(rechargeableItems);
+                    ItemInformationProvider ii = ItemInformationProvider.getInstance();
                     while (rs.next()) {
-                        if (ItemConstants.isRechargeable(rs.getInt("itemid"))) {
-                            ShopItem starItem = new ShopItem((short) 1, rs.getInt("itemid"), rs.getInt("price"), rs.getInt("pitch"));
-                            ret.addItem(starItem);
-                            if (rechargeableItems.contains(starItem.getItemId())) {
-                                recharges.remove(Integer.valueOf(starItem.getItemId()));
-                            }
-                        } else {
-                            ret.addItem(new ShopItem((short) 1000, rs.getInt("itemid"), rs.getInt("price"), rs.getInt("pitch")));
+                        int itemId = rs.getInt("itemid");
+                        // 客户端打开商店时会为每个商品构建 ItemInfo，WZ 中不存在的道具会直接抛出
+                        // 21000003 并强制断开连接，因此这里必须剔除无法识别的道具。
+                        // 装备数据位于 Character.wz，这里不做检查以免误删。
+                        if (!ItemConstants.isEquipment(itemId) && !ii.hasItemData(itemId)) {
+                            log.warn("Shop {} skipping item {} - no item data in WZ", shopId, itemId);
+                            continue;
                         }
-                    }
-                    for (Integer recharge : recharges) {
-                        ret.addItem(new ShopItem((short) 1000, recharge, 0, 0));
+                        if (ItemConstants.isRechargeable(itemId)) {
+                            ret.addItem(new ShopItem((short) 1, itemId, rs.getInt("price"), rs.getInt("pitch")));
+                        } else {
+                            ret.addItem(new ShopItem((short) 1000, itemId, rs.getInt("price"), rs.getInt("pitch")));
+                        }
                     }
                 }
             }

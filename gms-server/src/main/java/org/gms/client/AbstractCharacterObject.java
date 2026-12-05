@@ -301,6 +301,11 @@ public abstract class AbstractCharacterObject extends AbstractAnimatedMapObject 
     }
 
     private void changeStatPool(Long hpMpPool, Long strDexIntLuk, Long newSp, int newAp, boolean silent) {
+        changeStatPool(hpMpPool, strDexIntLuk, newSp, newAp, silent, null, null, null, null);
+    }
+
+    private void changeStatPool(Long hpMpPool, Long strDexIntLuk, Long newSp, int newAp, boolean silent,
+                                Integer wideHp, Integer wideMp, Integer wideMaxHp, Integer wideMaxMp) {
         effLock.lock();
         statWlock.lock();
         try {
@@ -309,12 +314,14 @@ public abstract class AbstractCharacterObject extends AbstractAnimatedMapObject 
             boolean statUpdate = false;
 
             if (hpMpPool != null) {
-                short newHp = (short) (hpMpPool >> 48);
-                short newMp = (short) (hpMpPool >> 32);
-                short newMaxHp = (short) (hpMpPool >> 16);
-                short newMaxMp = hpMpPool.shortValue();
+                // 16 位池编码上限为 32767，神圣之火等 buff 会让 HP/MP 上限超过该值；
+                // 调用方传入 int 原值时优先使用，避免被编码截断。
+                int newHp = wideHp != null ? wideHp : (short) (hpMpPool >> 48);
+                int newMp = wideMp != null ? wideMp : (short) (hpMpPool >> 32);
+                int newMaxHp = wideMaxHp != null ? wideMaxHp : (short) (hpMpPool >> 16);
+                int newMaxMp = wideMaxMp != null ? wideMaxMp : hpMpPool.shortValue();
 
-                if (newMaxHp != Short.MIN_VALUE) {
+                if (wideMaxHp != null || newMaxHp != Short.MIN_VALUE) {
                     if (newMaxHp < 50) {
                         newMaxHp = 50;
                     }
@@ -325,12 +332,12 @@ public abstract class AbstractCharacterObject extends AbstractAnimatedMapObject 
                     statUpdates.put(Stat.HP, hp);
                 }
 
-                if (newHp != Short.MIN_VALUE) {
+                if (wideHp != null || newHp != Short.MIN_VALUE) {
                     setHp(newHp);
                     statUpdates.put(Stat.HP, hp);
                 }
 
-                if (newMaxMp != Short.MIN_VALUE) {
+                if (wideMaxMp != null || newMaxMp != Short.MIN_VALUE) {
                     if (newMaxMp < 5) {
                         newMaxMp = 5;
                     }
@@ -341,7 +348,7 @@ public abstract class AbstractCharacterObject extends AbstractAnimatedMapObject 
                     statUpdates.put(Stat.MP, mp);
                 }
 
-                if (newMp != Short.MIN_VALUE) {
+                if (wideMp != null || newMp != Short.MIN_VALUE) {
                     setMp(newMp);
                     statUpdates.put(Stat.MP, mp);
                 }
@@ -426,7 +433,7 @@ public abstract class AbstractCharacterObject extends AbstractAnimatedMapObject 
 
     private void changeHpMpPool(Integer hp, Integer mp, Integer maxhp, Integer maxmp, boolean silent) {
         long hpMpPool = calcStatPoolLong(hp, mp, maxhp, maxmp);
-        changeStatPool(hpMpPool, null, null, -1, silent);
+        changeStatPool(hpMpPool, null, null, -1, silent, hp, mp, maxhp, maxmp);
     }
 
     public void updateHp(int hp) {

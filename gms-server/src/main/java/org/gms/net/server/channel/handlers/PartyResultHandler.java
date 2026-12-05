@@ -31,25 +31,21 @@ import org.gms.net.server.coordinator.world.InviteCoordinator.InviteResultType;
 import org.gms.net.server.coordinator.world.InviteCoordinator.InviteType;
 import org.gms.net.server.world.Party;
 import org.gms.util.PacketCreator;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * v92 组队邀请结果独立为 C2S 0x8F（v83 是 0x8E 的子操作码）。
- * 客户端反编译：0x8F + byte action + int partyId
- * 0x1A = 接受邀请，0x1B = 拒绝邀请；0x16/0x17/0x18 为组队搜索相关动作。
+ * 客户端反编译（对照 v92 服务端常量）：0x8F + byte action + int partyId
+ * 0x1B = 接受邀请，0x1A = 拒绝邀请；0x16 = InviteParty_Sent（客户端自动发送，忽略）。
  */
 public final class PartyResultHandler extends AbstractPacketHandler {
-    private static final Logger log = LoggerFactory.getLogger(PartyResultHandler.class);
 
     @Override
     public void handlePacket(InPacket p, Client c) {
         int action = p.readUnsignedByte();
         int partyId = p.available() >= 4 ? p.readInt() : -1;
         Character player = c.getPlayer();
-        log.info("DEBUG PARTY_RESULT action=0x{} partyId={}", Integer.toHexString(action), partyId);
         switch (action) {
-            case 0x1A: { // accept invite
+            case 0x1B: { // accept invite
                 InviteResult res = InviteCoordinator.answerInvite(InviteType.PARTY, player.getId(), partyId, true);
                 if (res.result == InviteResultType.ACCEPTED) {
                     Party.joinParty(player, partyId, false);
@@ -58,13 +54,15 @@ public final class PartyResultHandler extends AbstractPacketHandler {
                 }
                 break;
             }
-            case 0x1B: { // deny invite
+            case 0x1A: { // deny invite
                 InviteCoordinator.answerInvite(InviteType.PARTY, player.getId(), partyId, false);
                 break;
             }
+            case 0x16: // InviteParty_Sent：客户端收到邀请后自动发送，无需处理
+                break;
             default:
-                // 组队搜索等动作暂不处理，仅记录，避免误解析
-                log.info("DEBUG PARTY_RESULT unhandled action=0x{}", Integer.toHexString(action));
+                // 组队搜索等动作暂不处理，仅忽略，避免误解析
+                break;
         }
     }
 }

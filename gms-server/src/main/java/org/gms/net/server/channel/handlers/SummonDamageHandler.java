@@ -85,18 +85,23 @@ public final class SummonDamageHandler extends AbstractDealDamageHandler {
         }
         Skill summonSkill = SkillFactory.getSkill(summon.getSkill());
         StatEffect summonEffect = summonSkill.getEffect(summon.getSkillLevel());
-        p.skip(4);
-        List<SummonAttackEntry> allDamage = new ArrayList<>();
+        // v92 SUMMON_ATTACK 头：oid + skip8 + int + skip8 + direction(1) + skip8 + numAttacked(1) + skip8
+        p.skip(8);
+        p.readInt();
+        p.skip(8);
         byte direction = p.readByte();
+        p.skip(8);
         int numAttacked = p.readByte();
-        p.skip(8); // I failed lol (mob x,y and summon x,y), Thanks Gerald
+        p.skip(8);
+        List<SummonAttackEntry> allDamage = new ArrayList<>(numAttacked);
+        // 每个目标：oid(4) + 18 字节(怪物信息/坐标) + 伤害(4)
         for (int x = 0; x < numAttacked; x++) {
-            int monsterOid = p.readInt(); // attacked oid
+            int monsterOid = p.readInt();
             p.skip(18);
             int damage = p.readInt();
             allDamage.add(new SummonAttackEntry(monsterOid, damage));
         }
-        player.getMap().broadcastMessage(player, PacketCreator.summonAttack(player.getId(), summon.getObjectId(), direction, allDamage), summon.getPosition());
+        player.getMap().broadcastMessage(player, PacketCreator.summonAttack(player.getId(), summon.getSkill(), direction, allDamage), summon.getPosition());
 
         if (player.getMap().isOwnershipRestricted(player)) {
             return;
@@ -153,4 +158,5 @@ public final class SummonDamageHandler extends AbstractDealDamageHandler {
 
         return (int) maxDamage;
     }
+
 }
